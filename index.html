@@ -460,6 +460,7 @@
       <select id="modelSel" aria-label="모델 선택">
         <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (초고속 · 추천)</option>
         <option value="gemini-3.6-flash">gemini-3.6-flash (고품질 문맥)</option>
+        <option value="gemini-helium">gemini-helium (최신 주력 · 비교용)</option>
       </select>
     </div>
   </div>
@@ -558,7 +559,7 @@
   var DEFAULTS = { model: 'gemini-3.5-flash-lite', pauseMs: 1000, maxChunkMs: 10000, ctxN: 3, ttsOn: true, rate: 1.05, pitch: 1.0, koVoice: '', enVoice: '', dir: 'en-ko' };
   var DIRS = ['en-ko', 'ko-en', 'auto'];
   var DIR_LABEL = { 'en-ko': 'EN → KO', 'ko-en': 'KO → EN', 'auto': '자동 ↻' };
-  var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash'];
+  var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-helium'];
   var CTX_OPTS = [1, 2, 3, 5];
   var BAR_COUNT = 26;
   var STEP_MS = 1800;       // 데모: 덩어리 간격
@@ -950,6 +951,7 @@
     var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
     var gen = { temperature: 0.3, topP: 0.9, maxOutputTokens: 300 };
     if(model.indexOf('3.6') !== -1) gen.thinkingConfig = { thinkingLevel: 'LOW' };
+    else if(model === 'gemini-helium') gen.thinkingConfig = { thinkingLevel: 'minimal' };
     var body = {
       system_instruction: { parts: [{ text: sys }] },
       contents: [{ role: 'user', parts: [{ text: user }] }],
@@ -1244,6 +1246,7 @@
     var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
     var gen = { temperature: 0.25, topP: 0.9, maxOutputTokens: 500, responseMimeType: 'application/json' };
     if(model.indexOf('3.6') !== -1) gen.thinkingConfig = { thinkingLevel: 'LOW' };
+    else if(model === 'gemini-helium') gen.thinkingConfig = { thinkingLevel: 'minimal' };
     var dirRule = '';
     if(settings.dir === 'en-ko') dirRule = '영어 음성을 자연스러운 한국어 구어체로 통역하세요. 한국어만 들리거나 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. 영문+한글이 섞이면 영문 부분까지 자연스러운 한국어로 옮기세요.';
     else if(settings.dir === 'ko-en') dirRule = '한국어 음성을 자연스러운 영어 구어체로 통역하세요. 잡음뿐이면 orig와 trans를 빈 문자열로 두세요.';
