@@ -179,6 +179,16 @@
   .mini-btn.gold{color:#1a1405;background:linear-gradient(135deg,var(--gold-l),var(--gold));border-color:transparent;box-shadow:0 4px 14px rgba(245,196,81,.28)}
   .mini-btn.on{color:#032e29;background:linear-gradient(135deg,#8cf3e8,var(--teal));border-color:transparent}
   .mini-btn.demo-stop{color:#fff;background:linear-gradient(135deg,#ff6b7a,#d93a4d);border-color:transparent}
+  .mini-btn.clear-bright{
+    color:#2b0912;
+    background:linear-gradient(135deg,#ffe2e8,#ffb3c1);
+    border-color:transparent;
+    font-weight:800;
+    padding:7px 20px;
+    min-width:108px;
+    justify-content:center;
+    box-shadow:0 4px 14px rgba(255,153,172,.28);
+  }
 
   /* ───── transcript ───── */
   .transcript{
@@ -435,7 +445,7 @@
       <button id="demoBtn" class="mini-btn" type="button">▶ 데모</button>
       <button id="ttsChip" class="mini-btn" type="button">🔇 음성 OFF</button>
       <button id="copyBtn" class="mini-btn" type="button">📋 복사</button>
-      <button id="clearBtn" class="mini-btn" type="button">🗑️ 비우기</button>
+      <button id="clearBtn" class="mini-btn clear-bright" type="button">🗑️ 비우기</button>
     </div>
 
     <section id="transcript" class="transcript is-empty" aria-label="대화 기록">
@@ -1073,12 +1083,14 @@
       return;
     }
     if(!clearArmTimer){
+      clearBtn.classList.remove('clear-bright');
       clearBtn.classList.add('demo-stop');
       clearBtn.textContent = '⚠️ 확인?';
       toast('한 번 더 누르면 메모장을 싹 비워요');
       clearArmTimer = setTimeout(function(){
         clearArmTimer = 0;
         clearBtn.classList.remove('demo-stop');
+        clearBtn.classList.add('clear-bright');
         clearBtn.textContent = '🗑️ 비우기';
       }, 2800);
       return;
@@ -1086,6 +1098,7 @@
     clearTimeout(clearArmTimer);
     clearArmTimer = 0;
     clearBtn.classList.remove('demo-stop');
+    clearBtn.classList.add('clear-bright');
     clearBtn.textContent = '🗑️ 비우기';
     history = [];
     contextBasket = [];
