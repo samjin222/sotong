@@ -1204,6 +1204,14 @@
       fr.readAsDataURL(blob);
     });
   }
+  function unescJsonStr(val){
+    return String(val || '')
+      .replace(/\\"/g, '"')
+      .replace(/\\n/g, ' ')
+      .replace(/\\t/g, ' ')
+      .replace(/\\\\/g, '\\')
+      .trim();
+  }
   function parseAudioJson(raw){
     var s = String(raw || '').trim();
     s = s.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
@@ -1217,6 +1225,17 @@
         lang: String(obj.lang || '').trim().toLowerCase()
       };
     }catch(e){
+      // 대사 안에 이스케이프 안 된 큰따옴표(")가 들어와 JSON.parse가 실패할 때 안전하게 추출
+      var mOrig = s.match(/"orig"\s*:\s*"([\s\S]*?)"\s*,\s*"trans"\s*:/);
+      var mTrans = s.match(/"trans"\s*:\s*"([\s\S]*?)"\s*(?:,\s*"lang"\s*:|})/);
+      var mLang = s.match(/"lang"\s*:\s*"([^"]*)"/);
+      if(mOrig || mTrans){
+        return {
+          orig: mOrig ? unescJsonStr(mOrig[1]) : '',
+          trans: mTrans ? unescJsonStr(mTrans[1]) : '',
+          lang: mLang ? String(mLang[1] || '').trim().toLowerCase() : ''
+        };
+      }
       var fallback = cleanOut(raw);
       return { orig: '', trans: fallback, lang: '' };
     }
@@ -1238,7 +1257,7 @@
     var promptText = (ctxLines.length ? ctxLines.join('\n') + '\n\n' : '')
       + '[규칙] ' + dirRule + '\n'
       + '무음·숨소리·배경잡음만 있으면 {"orig":"","trans":"","lang":""}만 반환하세요.\n'
-      + '반드시 JSON 객체 한 개만 반환하세요: {"orig":"받아쓰기 원문","trans":"통역문 한 줄","lang":"en 또는 ko"}';
+      + '반드시 JSON 객체 한 개만 반환하세요 (문장 안의 인용 따옴표는 작은따옴표 \' 사용 또는 \\" 로 이스케이프): {"orig":"받아쓰기 원문","trans":"통역문 한 줄","lang":"en 또는 ko"}';
 
     var body = {
       system_instruction: { parts: [{ text: '당신은 실제 사람 옆에서 자연스럽게 말로 통역해 주는 센스 있는 동시통역사입니다. 딱딱한 책 읽기 문어체(~하였습니다, ~하는 것입니다) 대신 실제 대화처럼 매끄러운 구어체로 옮기고, 쉼표로 자연스러운 호흡을 살려 주세요. 반드시 JSON만 출력하세요.' }] },
