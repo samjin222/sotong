@@ -502,10 +502,24 @@
     </div>
     <div class="set-row" style="margin-top:10px">
       <span class="set-title">🎚 말하기 속도</span>
-      <span class="set-val" id="rateVal">1.1x</span>
+      <span class="set-val" id="rateVal">1.05x</span>
     </div>
-    <input id="rateRange" type="range" min="0.9" max="1.3" step="0.05" value="1.1" aria-label="말하기 속도">
-    <p class="note">이어폰(블루투스)으로 들으면 깔끔해요. 번역문이 나오는 대로 순서대로 재생돼요. (기본 1.1x)</p>
+    <input id="rateRange" type="range" min="0.8" max="1.35" step="0.05" value="1.05" aria-label="말하기 속도">
+    <div class="set-row" style="margin-top:10px">
+      <span class="set-title">🎵 음높이 (톤)</span>
+      <span class="set-val" id="pitchVal">1.00</span>
+    </div>
+    <input id="pitchRange" type="range" min="0.75" max="1.35" step="0.05" value="1.0" aria-label="음높이 조절">
+    <div class="set-row" style="margin-top:12px">
+      <span class="set-title">🗣️ 한국어 목소리</span>
+      <select id="koVoiceSel" aria-label="한국어 목소리 선택" style="max-width:56%"></select>
+    </div>
+    <div class="set-row" style="margin-top:8px">
+      <span class="set-title">🗣️ 영어 목소리</span>
+      <select id="enVoiceSel" aria-label="영어 목소리 선택" style="max-width:56%"></select>
+    </div>
+    <button id="voiceTestBtn" class="ghost-btn full" type="button" style="margin-top:10px">🔊 선택한 목소리 미리 듣기</button>
+    <p class="note">폰에 깔린 기본 목소리 중 고를 수 있어요. <i>(더 자연스러운 성우급 AI 목소리는 나중에 Google Cloud TTS로 연결할 수 있어요!)</i></p>
   </div>
 
   <div class="set-block">
@@ -541,7 +555,7 @@
   var LS_KEY = 'sotong_gemini_key';
   var LS_SET = 'sotong_settings_v1';
   var LS_HIST = 'sotong_history_v1';
-  var DEFAULTS = { model: 'gemini-3.5-flash-lite', pauseMs: 1000, maxChunkMs: 10000, ctxN: 3, ttsOn: true, rate: 1.1, dir: 'en-ko' };
+  var DEFAULTS = { model: 'gemini-3.5-flash-lite', pauseMs: 1000, maxChunkMs: 10000, ctxN: 3, ttsOn: true, rate: 1.05, pitch: 1.0, koVoice: '', enVoice: '', dir: 'en-ko' };
   var DIRS = ['en-ko', 'ko-en', 'auto'];
   var DIR_LABEL = { 'en-ko': 'EN → KO', 'ko-en': 'KO → EN', 'auto': '자동 ↻' };
   var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash'];
@@ -595,6 +609,8 @@
   var modelSel = $('modelSel'), pauseRange = $('pauseRange'), pauseVal = $('pauseVal');
   var maxRange = $('maxRange'), maxVal = $('maxVal'), ctxSel = $('ctxSel');
   var ttsChk = $('ttsChk'), rateRange = $('rateRange'), rateVal = $('rateVal');
+  var pitchRange = $('pitchRange'), pitchVal = $('pitchVal');
+  var koVoiceSel = $('koVoiceSel'), enVoiceSel = $('enVoiceSel'), voiceTestBtn = $('voiceTestBtn');
   var demoRun = $('demoRun'), installBtn = $('installBtn'), installNote = $('installNote');
   var toastEl = $('toast');
 
@@ -673,7 +689,10 @@
     settings.pauseMs = Math.min(2000, Math.max(600, Number(settings.pauseMs) || DEFAULTS.pauseMs));
     settings.maxChunkMs = Math.min(15000, Math.max(6000, Number(settings.maxChunkMs) || DEFAULTS.maxChunkMs));
     settings.ctxN = CTX_OPTS.indexOf(Number(settings.ctxN)) !== -1 ? Number(settings.ctxN) : DEFAULTS.ctxN;
-    settings.rate = Math.min(1.3, Math.max(0.9, Number(settings.rate) || DEFAULTS.rate));
+    settings.rate = Math.min(1.35, Math.max(0.8, Number(settings.rate) || DEFAULTS.rate));
+    settings.pitch = Math.min(1.35, Math.max(0.75, Number(settings.pitch) || DEFAULTS.pitch));
+    settings.koVoice = String(settings.koVoice || '');
+    settings.enVoice = String(settings.enVoice || '');
     settings.ttsOn = settings.ttsOn !== false;
 
     // 기록 복원
@@ -1040,6 +1059,32 @@
   function loadVoices(){
     try{ voices = (window.speechSynthesis && window.speechSynthesis.getVoices) ? window.speechSynthesis.getVoices() : []; }
     catch(e){ voices = []; }
+    populateVoiceSelects();
+  }
+  function populateVoiceSelects(){
+    if(!koVoiceSel || !enVoiceSel) return;
+    function fill(sel, prefix, saved){
+      var list = voices.filter(function(v){
+        return (v.lang || '').toLowerCase().replace('_', '-').indexOf(prefix) === 0;
+      });
+      var prev = saved || '';
+      sel.innerHTML = '';
+      var opt0 = document.createElement('option');
+      opt0.value = '';
+      opt0.textContent = list.length ? '자동 추천 (' + list.length + '개 발견)' : '기본 목소리 (기기 내장)';
+      sel.appendChild(opt0);
+      list.forEach(function(v){
+        var o = document.createElement('option');
+        o.value = v.voiceURI || v.name;
+        var clean = String(v.name || '').replace(/^Google\s*/i, 'Google · ').replace(/^Samsung\s*/i, 'Samsung · ');
+        o.textContent = clean.length > 26 ? clean.slice(0, 26) + '…' : clean;
+        sel.appendChild(o);
+      });
+      sel.value = prev;
+      if(sel.value !== prev) sel.value = '';
+    }
+    fill(koVoiceSel, 'ko', settings.koVoice);
+    fill(enVoiceSel, 'en', settings.enVoice);
   }
   function pickVoice(lang){
     try{
@@ -1049,6 +1094,11 @@
         return (v.lang || '').toLowerCase().replace('_', '-').indexOf(prefix) === 0;
       });
       if(!list.length) return null;
+      var wanted = prefix === 'ko' ? settings.koVoice : settings.enVoice;
+      if(wanted){
+        var hit = list.find(function(v){ return (v.voiceURI || v.name) === wanted || v.name === wanted; });
+        if(hit) return hit;
+      }
       var score = function(v){
         var n = (v.name || '').toLowerCase();
         var s = 0;
@@ -1093,7 +1143,7 @@
       var u = new SpeechSynthesisUtterance(job.text);
       u.lang = job.lang;
       u.rate = settings.rate;
-      u.pitch = 1;
+      u.pitch = settings.pitch || 1;
       var v = pickVoice(job.lang);
       if(v) u.voice = v;
       var done = false;
@@ -1191,7 +1241,7 @@
       + '반드시 JSON 객체 한 개만 반환하세요: {"orig":"받아쓰기 원문","trans":"통역문 한 줄","lang":"en 또는 ko"}';
 
     var body = {
-      system_instruction: { parts: [{ text: '당신은 실제 음성을 듣고 즉시 문맥을 살려 번역하는 최고 수준의 동시통역사입니다. 기계적 직역 대신 실제 대화처럼 자연스럽게 옮기고 반드시 JSON만 출력하세요.' }] },
+      system_instruction: { parts: [{ text: '당신은 실제 사람 옆에서 자연스럽게 말로 통역해 주는 센스 있는 동시통역사입니다. 딱딱한 책 읽기 문어체(~하였습니다, ~하는 것입니다) 대신 실제 대화처럼 매끄러운 구어체로 옮기고, 쉼표로 자연스러운 호흡을 살려 주세요. 반드시 JSON만 출력하세요.' }] },
       contents: [{ role: 'user', parts: [
         { inline_data: { mime_type: baseMime(mimeType), data: audioB64 } },
         { text: promptText }
@@ -1824,6 +1874,9 @@
     ttsChk.checked = !!settings.ttsOn;
     rateRange.value = String(settings.rate);
     rateVal.textContent = fmtRate(settings.rate);
+    pitchRange.value = String(settings.pitch);
+    pitchVal.textContent = Number(settings.pitch).toFixed(2);
+    populateVoiceSelects();
     keyInput.value = '';
     keyInput.type = 'password';
     keyInput.placeholder = apiKey ? '저장됨 ✓ (바꾸려면 새 키 붙여넣기)' : 'AIza… 붙여넣기';
@@ -1897,6 +1950,28 @@
       settings.rate = Math.round(parseFloat(rateRange.value) * 100) / 100;
       rateVal.textContent = fmtRate(settings.rate);
       saveSettings();
+    });
+    pitchRange.addEventListener('input', function(){
+      settings.pitch = Math.round(parseFloat(pitchRange.value) * 100) / 100;
+      pitchVal.textContent = Number(settings.pitch).toFixed(2);
+      saveSettings();
+    });
+    koVoiceSel.addEventListener('change', function(){
+      settings.koVoice = koVoiceSel.value;
+      saveSettings();
+    });
+    enVoiceSel.addEventListener('change', function(){
+      settings.enVoice = enVoiceSel.value;
+      saveSettings();
+    });
+    voiceTestBtn.addEventListener('click', function(){
+      unlockTts();
+      stopTts();
+      if(settings.dir === 'ko-en'){
+        speakText('Hi! This is how your interpreter sounds now. Pretty smooth, right?', 'en-US');
+      } else {
+        speakText('안녕하세요! 지금 선택하신 목소리예요. 속도와 톤이 듣기 편하신가요?', 'ko-KR');
+      }
     });
 
     ttsChip.addEventListener('click', function(){
