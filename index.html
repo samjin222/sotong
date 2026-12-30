@@ -1232,15 +1232,18 @@
         vals[b] = Math.max(0.06, Math.pow(n, 1.25) * 1.15);
       }
       handleVad(now, rms);
-    } else if(demoRunning){
-      var step = (now - demoStartAt - 250) % STEP_MS;
-      var speaking = step >= 0 && step < DEMO_CUT_MS + 150;
+    } else if(demoRunning || live){
       var t = now / 1000;
+      var step = demoRunning ? ((now - demoStartAt - 250) % STEP_MS) : 0;
+      var speaking = demoRunning ? (step >= 0 && step < DEMO_CUT_MS + 150) : true;
+      var hasText = live && !!chunkText;
       for(var b2 = 0; b2 < BAR_COUNT; b2++){
         if(speaking){
-          var env = Math.sin(Math.min(1, (step + 1) / (DEMO_CUT_MS + 150)) * Math.PI);
-          var w = Math.abs(Math.sin(t * 9.5 + b2 * 0.55)) * (0.55 + 0.45 * Math.sin(t * 2.3 + b2 * 0.21));
-          vals[b2] = 0.12 + 0.82 * env * w;
+          var env = demoRunning
+            ? Math.sin(Math.min(1, (step + 1) / (DEMO_CUT_MS + 150)) * Math.PI)
+            : (hasText ? 0.85 : 0.45);
+          var w = Math.abs(Math.sin(t * (hasText ? 10.5 : 5.2) + b2 * 0.55)) * (0.52 + 0.48 * Math.sin(t * 2.5 + b2 * 0.23));
+          vals[b2] = 0.12 + 0.78 * env * w;
         } else {
           vals[b2] = 0.07 + 0.05 * Math.abs(Math.sin(t * 1.8 + b2 * 0.4));
         }
@@ -1282,9 +1285,13 @@
     chunkText = (chunkFin + ' ' + chunkInterim).replace(/\s+/g, ' ').trim();
     if(chunkText) renderLive(chunkFin, chunkInterim);
     if(recMode === 'call'){
-      // 받아쓰기 엔진이 문장을 final로 확정하고 남은 interim이 없으면 = 자연스러운 문장 경계 → 바로 컷
+      // 받아쓰기 엔진이 문장을 final로 확정하거나(자연스러운 문장 끝), 최대 길이(maxChunkMs)에 닿으면 바로 컷
+      if(!chunkStartAt) chunkStartAt = performance.now();
       if(r.isLastFinal && !chunkInterim && chunkFin.length >= 2){
         cutCallChunk('final');
+      } else if(chunkText && performance.now() - chunkStartAt >= settings.maxChunkMs){
+        cutCallChunk('maxlen');
+        chunkStartAt = performance.now();
       }
     }
   }
@@ -1327,7 +1334,13 @@
   }
   function onRecError(e){
     var err = (e && e.error) || '';
-    if(err === 'no-speech' || err === 'aborted') return;
+    if(err === 'aborted') return;
+    if(err === 'no-speech'){
+      if(recMode === 'mic'){
+        toast('소리가 안 들렸어요. 마이크 가까이 말씀해 주세요.');
+      }
+      return;
+    }
     if(err === 'not-allowed' || err === 'service-not-allowed'){
       recoverStop('마이크 권한이 필요해요. 주소창 옆 자물쇠(또는 브라우저 설정) → 마이크 → 허용으로 바꾼 뒤 다시 눌러 주세요.');
       return;
@@ -1413,12 +1426,16 @@
     if(demoRunning) stopDemo();
     if(callActive) stopCall();
     if(!SR){ showUnsupported(); return; }
-    micListening = true; meterReleased = false;
-    setButtons(); updateStatus();
-    var ok = await startMeter();
-    if(!ok || !micListening){ micListening = false; stopMeter(); setButtons(); updateStatus(); return; }
+    micListening = true;
+    /* 안드로이드 크롬/블루투스 이어폰은 getUserMedia(파형)와 SpeechRecognition을 동시에 열면
+       받아쓰기가 묵통이 되거나 audio-capture 충돌이 나므로 마이크를 음성인식에만 단독 배정합니다. */
+    meterReleased = true;
+    stopMeter();
     recMode = 'mic';
     transLine.classList.remove('err');
+    srcLine.classList.remove('dim');
+    srcLine.textContent = (nextRecLang() === 'ko-KR' ? '한국어 듣는 중… 말씀하세요' : 'English 듣는 중… 말씀하세요');
+    setButtons(); updateStatus();
     startRecognizer(nextRecLang(), false);
   }
   function stopMic(){
@@ -1449,12 +1466,14 @@
     if(demoRunning) stopDemo();
     if(micListening) stopMicHard();
     if(!SR){ showUnsupported(); return; }
-    callActive = true; meterReleased = false;
-    setButtons(); updateStatus();
-    var ok = await startMeter();
-    if(!ok || !callActive){ callActive = false; stopMeter(); setButtons(); updateStatus(); return; }
+    callActive = true;
+    meterReleased = true;
+    stopMeter();
     recMode = 'call';
     transLine.classList.remove('err');
+    srcLine.classList.remove('dim');
+    srcLine.textContent = (nextRecLang() === 'ko-KR' ? '연속 통역(한국어) 듣는 중…' : '연속 통역(English) 듣는 중…');
+    setButtons(); updateStatus();
     startRecognizer(nextRecLang(), true);
   }
   function stopCall(){
