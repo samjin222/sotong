@@ -202,13 +202,18 @@
   .t-trans{font-size:16.5px;font-weight:700;color:var(--ink);line-height:1.45;margin-top:3px}
   .t-trans.pending{color:var(--gold);opacity:.85;animation:blink 1.1s ease-in-out infinite;font-size:14.5px}
   .t-trans.err{color:var(--red-l);font-weight:600;font-size:13.5px}
-  .t-play{
-    flex:none;width:36px;height:36px;border-radius:12px;
+  .t-actions{flex:none;display:flex;flex-direction:column;gap:5px}
+  .t-play,.t-loui{
+    flex:none;width:36px;height:32px;border-radius:10px;
     border:1px solid rgba(45,212,191,.3);background:rgba(45,212,191,.1);color:var(--teal);
-    font-size:15px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+    font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;
     transition:transform .08s;
   }
-  .t-play:active{transform:scale(.88)}
+  .t-loui{
+    border-color:rgba(245,196,81,.4);background:rgba(245,196,81,.12);color:var(--gold-l);
+    font-size:11px;font-weight:800;letter-spacing:-.02em;
+  }
+  .t-play:active,.t-loui:active{transform:scale(.88)}
 
   /* ───── controls ───── */
   .controls{display:flex;flex-direction:column;gap:9px;flex:none}
@@ -908,6 +913,9 @@
 
     body.appendChild(meta); body.appendChild(orig); body.appendChild(trans);
 
+    var actions = document.createElement('div');
+    actions.className = 't-actions';
+
     var play = document.createElement('button');
     play.className = 't-play';
     play.type = 'button';
@@ -917,9 +925,69 @@
       if(!item.pending && !item.error && item.trans) speakText(item.trans, item.tgt === 'en' ? 'en-US' : 'ko-KR');
     });
 
-    el.appendChild(body); el.appendChild(play);
+    var loui = document.createElement('button');
+    loui.className = 't-loui';
+    loui.type = 'button';
+    loui.setAttribute('aria-label', '루이에게 보내기');
+    loui.title = '문맥 묶어서 루이에게 토스';
+    loui.textContent = '루이';
+    loui.addEventListener('click', function(){
+      sendToLoui(item);
+    });
+
+    actions.appendChild(play); actions.appendChild(loui);
+    el.appendChild(body); el.appendChild(actions);
     tList.appendChild(el);
-    itemEls.set(item.id, { el: el, transEl: trans, origEl: orig, playEl: play });
+    itemEls.set(item.id, { el: el, transEl: trans, origEl: orig, playEl: play, louiEl: loui });
+  }
+  function sendToLoui(item){
+    if(!item || !item.orig) return;
+    var idx = history.indexOf(item);
+    var prev = [];
+    if(idx > 0){
+      for(var i = Math.max(0, idx - 2); i < idx; i++){
+        var p = history[i];
+        if(p && p.orig && !p.error) prev.push('- ' + p.orig);
+      }
+    }
+    var lines = ['이 문장 앞뒤 문맥 살려서 자연스럽게 다시 번역해 줘:'];
+    if(prev.length){
+      lines.push('');
+      lines.push('[이전 문맥]');
+      lines.push(prev.join('\n'));
+    }
+    lines.push('');
+    lines.push('[번역할 문장]');
+    lines.push('원문: ' + item.orig);
+    if(item.trans && !item.pending && !item.error) lines.push('기존 번역: ' + item.trans);
+    var payload = lines.join('\n');
+
+    function fallbackCopy(){
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(payload).then(function(){
+          toast('💬 문맥 포함 복사 완료! 루이 채팅에 붙여넣기 하세요');
+        }).catch(function(){ legacyCopy(payload); });
+      } else {
+        legacyCopy(payload);
+      }
+    }
+    function legacyCopy(txt){
+      try{
+        var ta = document.createElement('textarea');
+        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta);
+        toast('💬 문맥 포함 복사 완료! 루이 채팅에 붙여넣기 하세요');
+      }catch(e){ toast('복사에 실패했어요. 다시 눌러 주세요'); }
+    }
+    if(navigator.share){
+      navigator.share({ title: '루이에게 번역 요청', text: payload }).catch(function(err){
+        if(err && err.name === 'AbortError') return;
+        fallbackCopy();
+      });
+    } else {
+      fallbackCopy();
+    }
   }
   function updateHistoryItem(item){
     var els = itemEls.get(item.id);
@@ -2471,7 +2539,7 @@
     audioJobQueue = [];
     jobQueue = [];
     stopTts();
-    finishMediaChunk(chunkHasSpeech, !chunkHasSpeech, true);
+    finishMediaChunk(false, true, true);
     setButtons(); updateStatus();
   }
   function skipAndReset(){
