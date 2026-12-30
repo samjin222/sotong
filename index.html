@@ -608,12 +608,15 @@
   var seq = 0;
 
   var rec = null, recMode = null;            // 'mic' | 'call'
+  var mediaRec = null, mediaChunks = [], chunkMime = '', chunkCreatedAt = 0, chunkHasSpeech = false;
+  var chunkDiscard = false, audioJobQueue = [], audioJobBusy = false;
   var chunkFin = '', chunkInterim = '', chunkText = '';
   var cutIndex = 0;
   var micListening = false, callActive = false;
   var autoLang = 'en-US';
   var speechActive = false, lastLoudAt = 0, chunkStartAt = 0, noiseFloor = 0.012;
   var recRestartTimer = null, micStopTimer = null, recErrTimes = [];
+  var liveRecTick = null;
 
   var demoRunning = false, demoStartAt = 0, demoTimers = [];
 
@@ -1123,7 +1126,244 @@
     ttsBusy = false;
   }
 
-  /* ════════════════ 마이크 파형 + VAD ════════════════ */
+  /* ════════════════ 오디오 직결 통역 (MediaRecorder → Gemini) ════════════════ */
+  function pickAudioMime(){
+    if(typeof MediaRecorder === 'undefined') return '';
+    var cands = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    for(var i = 0; i < cands.length; i++){
+      try{
+        if(MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(cands[i])) return cands[i];
+      }catch(e){}
+    }
+    return '';
+  }
+  function baseMime(m){
+    var s = String(m || 'audio/webm').split(';')[0].trim().toLowerCase();
+    if(s === 'audio/x-m4a' || s === 'audio/m4a') return 'audio/mp4';
+    return s || 'audio/webm';
+  }
+  function blobToBase64(blob){
+    return new Promise(function(resolve, reject){
+      var fr = new FileReader();
+      fr.onload = function(){
+        var s = String(fr.result || '');
+        var idx = s.indexOf(',');
+        resolve(idx !== -1 ? s.slice(idx + 1) : s);
+      };
+      fr.onerror = function(){ reject(new Error('read_fail')); };
+      fr.readAsDataURL(blob);
+    });
+  }
+  function parseAudioJson(raw){
+    var s = String(raw || '').trim();
+    s = s.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
+    var first = s.indexOf('{'), last = s.lastIndexOf('}');
+    if(first !== -1 && last > first) s = s.slice(first, last + 1);
+    try{
+      var obj = JSON.parse(s);
+      return {
+        orig: String(obj.orig || '').trim(),
+        trans: String(obj.trans || '').trim(),
+        lang: String(obj.lang || '').trim().toLowerCase()
+      };
+    }catch(e){
+      var fallback = cleanOut(raw);
+      return { orig: '', trans: fallback, lang: '' };
+    }
+  }
+  async function callGeminiAudio(model, key, audioB64, mimeType){
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+    var gen = { temperature: 0.25, topP: 0.9, maxOutputTokens: 500, responseMimeType: 'application/json' };
+    if(model.indexOf('2.5') !== -1) gen.thinkingConfig = { thinkingBudget: 0 };
+    var dirRule = '';
+    if(settings.dir === 'en-ko') dirRule = '영어 음성을 자연스러운 한국어 구어체로 통역하세요. 한국어만 들리거나 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. 영문+한글이 섞이면 영문 부분까지 자연스러운 한국어로 옮기세요.';
+    else if(settings.dir === 'ko-en') dirRule = '한국어 음성을 자연스러운 영어 구어체로 통역하세요. 잡음뿐이면 orig와 trans를 빈 문자열로 두세요.';
+    else dirRule = '들리는 언어를 자동 감지하세요. 영어면 한국어로, 한국어면 영어로 자연스러운 구어체 통역을 하세요. 두 언어가 섞여 있으면 주 언어를 기준으로 상대 언어로 통역하세요.';
+
+    var ctxLines = [];
+    if(contextBasket.length){
+      ctxLines.push('[직전 맥락 — 대명사·유머·고유명사 참고만 하고 반복 출력 금지]');
+      contextBasket.forEach(function(c, i){ ctxLines.push((i + 1) + ') ' + c.orig + ' → ' + c.trans); });
+    }
+    var promptText = (ctxLines.length ? ctxLines.join('\n') + '\n\n' : '')
+      + '[규칙] ' + dirRule + '\n'
+      + '무음·숨소리·배경잡음만 있으면 {"orig":"","trans":"","lang":""}만 반환하세요.\n'
+      + '반드시 JSON 객체 한 개만 반환하세요: {"orig":"받아쓰기 원문","trans":"통역문 한 줄","lang":"en 또는 ko"}';
+
+    var body = {
+      system_instruction: { parts: [{ text: '당신은 실제 음성을 듣고 즉시 문맥을 살려 번역하는 최고 수준의 동시통역사입니다. 기계적 직역 대신 실제 대화처럼 자연스럽게 옮기고 반드시 JSON만 출력하세요.' }] },
+      contents: [{ role: 'user', parts: [
+        { inline_data: { mime_type: baseMime(mimeType), data: audioB64 } },
+        { text: promptText }
+      ]}],
+      generationConfig: gen
+    };
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, 25000);
+    var res;
+    try{
+      res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+    }catch(err){
+      clearTimeout(timer);
+      var e1 = new Error('network');
+      e1.userMessage = (err && err.name === 'AbortError') ? '응답이 너무 늦어요. 다시 시도해 주세요.' : '인터넷 연결을 확인해 주세요.';
+      throw e1;
+    }
+    clearTimeout(timer);
+    var data = null;
+    try{ data = await res.json(); }catch(e2){ data = null; }
+    if(!res.ok){
+      var apiMsg = (data && data.error && data.error.message) ? String(data.error.message) : '';
+      var e = new Error('http_' + res.status);
+      if(res.status === 400 && /api key/i.test(apiMsg)) e.userMessage = 'API 키가 올바르지 않아요. ⚙️ 설정에서 키를 확인해 주세요.';
+      else if(res.status === 400) e.userMessage = '오디오 형식/요청 오류: ' + (apiMsg || '다시 시도해 주세요.');
+      else if(res.status === 401 || res.status === 403) e.userMessage = 'API 키 권한이 없어요. 키 제한 설정을 확인해 주세요.';
+      else if(res.status === 404) e.userMessage = '이 모델을 쓸 수 없어요. ⚙️ 설정에서 다른 모델로 바꿔 주세요.';
+      else if(res.status === 429) e.userMessage = '요청 한도(할당량)를 넘었어요. 잠시 후 다시 시도해 주세요.';
+      else if(res.status >= 500) e.userMessage = 'Gemini 서버가 잠시 바빠요. 다시 시도해 주세요.';
+      else e.userMessage = '음성 통역 실패 (' + res.status + '). 다시 시도해 주세요.';
+      throw e;
+    }
+    var cand = data && data.candidates && data.candidates[0];
+    var rawText = '';
+    if(cand && cand.content && Array.isArray(cand.content.parts)){
+      rawText = cand.content.parts.filter(function(p){ return !(p && p.thought); }).map(function(p){ return (p && p.text) ? p.text : ''; }).join('');
+    }
+    return parseAudioJson(rawText);
+  }
+  function enqueueAudioBlob(blob, mime, durMs){
+    if(!blob || blob.size < 1200 || durMs < 350){
+      if(recMode === 'mic' && !micListening){
+        toast('너무 짧았어요. 조금 더 길게 말씀해 주세요.');
+      }
+      return;
+    }
+    var hadDemo = contextBasket.some(function(c){ return c.demo; });
+    if(hadDemo){
+      contextBasket = contextBasket.filter(function(c){ return !c.demo; });
+      renderCtxMeter();
+    }
+    var secLabel = (durMs / 1000).toFixed(1) + '초';
+    oFin.textContent = '🎧 음성 ' + secLabel + ' 분석 중…';
+    oInt.textContent = '';
+    origLine.classList.add('live');
+    transLine.textContent = 'AI가 소리 듣고 통역 중…';
+    transLine.className = 'trans-line pending';
+    audioJobQueue.push({ blob: blob, mime: mime || blob.type || 'audio/webm', durMs: durMs });
+    pumpAudioJobs();
+  }
+  async function pumpAudioJobs(){
+    if(audioJobBusy) return;
+    audioJobBusy = true;
+    while(audioJobQueue.length){
+      var job = audioJobQueue.shift();
+      busyCount += 1; updateStatus();
+      try{
+        if(!apiKey){
+          var e0 = new Error('nokey');
+          e0.userMessage = 'API 키가 없어요. ⚙️ 설정에서 Gemini 키를 넣고 저장해 주세요.';
+          throw e0;
+        }
+        var b64 = await blobToBase64(job.blob);
+        var out = await callGeminiAudio(settings.model, apiKey, b64, job.mime);
+        if(!out.orig && !out.trans){
+          resetLive();
+          if(!callActive && !micListening){
+            transLine.textContent = '말소리가 잘 안 들렸어요. 다시 한번 말씀해 주세요.';
+            transLine.className = 'trans-line';
+          }
+          busyCount -= 1; updateStatus();
+          continue;
+        }
+        var srcLang = (out.lang === 'ko' || out.lang === 'en') ? out.lang : (resolveDirection(out.orig || out.trans).src);
+        var tgtLang = srcLang === 'en' ? 'ko' : 'en';
+        var item = {
+          id: uid(), t: Date.now(),
+          orig: out.orig || '(음성 입력)',
+          trans: out.trans || '',
+          pending: false, error: false,
+          tgt: tgtLang,
+          dirLabel: srcLang === 'en' ? 'EN → KO' : 'KO → EN',
+          demo: false
+        };
+        addHistoryItem(item);
+        setHero(item);
+        pushContext(item.orig, item.trans, false);
+        if(item.trans) maybeSpeak(item.trans, tgtLang);
+      }catch(err){
+        var msg = (err && err.userMessage) ? err.userMessage : '음성 통역에 실패했어요. 다시 시도해 주세요.';
+        oFin.textContent = lastCommittedOrig || '—';
+        oInt.textContent = '';
+        origLine.classList.remove('live');
+        transLine.textContent = '⚠️ ' + msg;
+        transLine.className = 'trans-line err';
+        toast(msg, 4500);
+      }
+      busyCount -= 1; updateStatus();
+    }
+    audioJobBusy = false;
+  }
+
+  /* ════════════════ 마이크 파형 + VAD + MediaRecorder ════════════════ */
+  function startMediaChunk(){
+    if(!micStream || typeof MediaRecorder === 'undefined') return false;
+    var mime = pickAudioMime();
+    var chunks = [];
+    var recObj;
+    try{
+      recObj = mime ? new MediaRecorder(micStream, { mimeType: mime, audioBitsPerSecond: 32000 }) : new MediaRecorder(micStream);
+    }catch(e){
+      try{ recObj = new MediaRecorder(micStream); }
+      catch(e2){ showRecovery('이 브라우저는 음성 녹음을 지원하지 않아요.'); return false; }
+    }
+    var actualMime = recObj.mimeType || mime || 'audio/webm';
+    var startedAt = performance.now();
+    var localHasSpeech = false;
+    mediaRec = recObj;
+    mediaChunks = chunks;
+    chunkMime = actualMime;
+    chunkCreatedAt = startedAt;
+    chunkHasSpeech = false;
+    chunkDiscard = false;
+    recObj.ondataavailable = function(ev){
+      if(ev && ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+    recObj.onstop = function(){
+      var dur = performance.now() - startedAt;
+      var spoke = localHasSpeech || (recObj._spoke === true);
+      if(recObj._discard) return;
+      var blob = new Blob(chunks, { type: actualMime });
+      if(recObj._forceSend || spoke || (blob.size > 1800 && dur > 500)){
+        enqueueAudioBlob(blob, actualMime, dur);
+      }
+    };
+    try{
+      recObj.start();
+    }catch(err){
+      showRecovery('녹음 시작 실패: ' + ((err && err.message) || err));
+      return false;
+    }
+    return true;
+  }
+  function finishMediaChunk(forceSend, discard){
+    var r = mediaRec;
+    mediaRec = null;
+    if(!r) return;
+    r._spoke = chunkHasSpeech;
+    r._forceSend = !!forceSend;
+    r._discard = !!discard;
+    try{
+      if(r.state && r.state !== 'inactive') r.stop();
+    }catch(e){}
+  }
+  function updateLiveBanner(rms){
+    if(!(micListening || callActive)) return;
+    var sec = chunkCreatedAt ? ((performance.now() - chunkCreatedAt) / 1000).toFixed(1) : '0.0';
+    var lv = rms > Math.max(0.018, noiseFloor * 2.4) ? '●' : '○';
+    oFin.textContent = (callActive ? '📞 연속 듣는 중 ' : '🎙️ 녹음 중 ') + sec + '초 ' + lv;
+    oInt.textContent = chunkHasSpeech ? ' (음성 감지됨)' : '';
+    origLine.classList.add('live');
+  }
   function createBars(){
     barEls = [];
     meter.innerHTML = '';
@@ -1181,33 +1421,39 @@
     if(rms < noiseFloor) noiseFloor = noiseFloor * 0.9 + rms * 0.1;
     else noiseFloor += 0.0004;
     if(noiseFloor > 0.04) noiseFloor = 0.04;
-    var thr = Math.max(0.02, noiseFloor * 2.8);
+    var thr = Math.max(0.018, noiseFloor * 2.4);
     var loud = rms > thr;
     if(loud){
       if(!speechActive){ speechActive = true; if(!chunkStartAt) chunkStartAt = now; }
+      chunkHasSpeech = true;
       lastLoudAt = now;
     }
-    if(recMode === 'call' && callActive){
-      if(speechActive && now - lastLoudAt > settings.pauseMs){
+    if(callActive && mediaRec){
+      if(chunkHasSpeech && now - lastLoudAt > settings.pauseMs){
         speechActive = false;
         chunkStartAt = 0;
-        if(chunkText && chunkText.length >= 2) cutCallChunk('silence');
+        finishMediaChunk(true, false);
+        startMediaChunk();
+        return;
       }
-      if(chunkStartAt && now - chunkStartAt >= settings.maxChunkMs){
-        if(chunkText && chunkText.length >= 2){
-          cutCallChunk('maxlen');
-          chunkStartAt = now;
-        } else {
+      if(chunkCreatedAt && now - chunkCreatedAt >= settings.maxChunkMs){
+        if(chunkHasSpeech){
+          speechActive = false;
           chunkStartAt = 0;
+          finishMediaChunk(true, false);
+        } else {
+          finishMediaChunk(false, true);
         }
+        startMediaChunk();
+        return;
       }
-      if(!speechActive && !chunkText && chunkStartAt && now - lastLoudAt > 2500) chunkStartAt = 0;
-    } else if(recMode === 'mic' && micListening){
-      if(speechActive && now - lastLoudAt > Math.max(settings.pauseMs, 900)){
+    } else if(micListening && mediaRec){
+      if(chunkHasSpeech && now - lastLoudAt > Math.max(settings.pauseMs + 450, 1400)){
         speechActive = false;
-        if(chunkText && chunkText.length >= 2 && micListening) stopMic();
+        stopMic();
       }
     }
+    updateLiveBanner(rms);
   }
   function meterTick(){
     var now = performance.now();
@@ -1419,80 +1665,79 @@
     if(wasActive || msg) showRecovery(msg);
   }
 
-  /* ───── 🎙️ 마이크 (한 번 듣고 번역) ───── */
+  /* ───── 🎙️ 마이크 (한 번 듣고 번역 · Gemini 오디오 직결) ───── */
   async function toggleMic(){
     unlockTts();
     if(micListening){ stopMic(); return; }
     if(demoRunning) stopDemo();
     if(callActive) stopCall();
-    if(!SR){ showUnsupported(); return; }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
+      showRecovery('이 브라우저는 마이크 녹음을 지원하지 않아요. Chrome/Safari에서 열어 주세요.');
+      return;
+    }
+    meterReleased = false;
     micListening = true;
-    /* 안드로이드 크롬/블루투스 이어폰은 getUserMedia(파형)와 SpeechRecognition을 동시에 열면
-       받아쓰기가 묵통이 되거나 audio-capture 충돌이 나므로 마이크를 음성인식에만 단독 배정합니다. */
-    meterReleased = true;
-    stopMeter();
     recMode = 'mic';
     transLine.classList.remove('err');
-    srcLine.classList.remove('dim');
-    srcLine.textContent = (nextRecLang() === 'ko-KR' ? '한국어 듣는 중… 말씀하세요' : 'English 듣는 중… 말씀하세요');
+    transLine.textContent = '마이크 연결 중…';
     setButtons(); updateStatus();
-    startRecognizer(nextRecLang(), false);
+    var ok = await startMeter();
+    if(!ok || !micListening){ micListening = false; recMode = null; stopMeter(); setButtons(); updateStatus(); return; }
+    speechActive = false; lastLoudAt = performance.now(); chunkStartAt = 0;
+    if(!startMediaChunk()){ micListening = false; recMode = null; stopMeter(); setButtons(); updateStatus(); return; }
+    transLine.textContent = '말씀하세요 (다시 누르거나 잠깐 멈추면 통역!)';
   }
   function stopMic(){
     if(!micListening) return;
-    if(!rec){
-      micListening = false;
-      stopMeter();
-      setButtons(); updateStatus(); resetLive();
-      return;
-    }
-    try{ rec.stop(); }catch(e){}
-    clearTimeout(micStopTimer);
-    micStopTimer = setTimeout(function(){
-      if(recMode === 'mic' && micListening){ onRecEnd(); }
-    }, 1600);
+    micListening = false;
+    recMode = null;
+    finishMediaChunk(true, false);
+    stopMeter();
+    setButtons(); updateStatus();
   }
   function stopMicHard(){
     micListening = false;
-    killRecognizer();
+    recMode = null;
+    finishMediaChunk(false, true);
     stopMeter();
     setButtons(); updateStatus(); resetLive();
   }
 
-  /* ───── 📞 전화 (연속 중간 끊어 듣기) ───── */
+  /* ───── 📞 전화 (연속 중간 끊어 듣기 · Gemini 오디오 직결) ───── */
   async function toggleCall(){
     unlockTts();
     if(callActive){ stopCall(); return; }
     if(demoRunning) stopDemo();
     if(micListening) stopMicHard();
-    if(!SR){ showUnsupported(); return; }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
+      showRecovery('이 브라우저는 마이크 녹음을 지원하지 않아요. Chrome/Safari에서 열어 주세요.');
+      return;
+    }
+    meterReleased = false;
     callActive = true;
-    meterReleased = true;
-    stopMeter();
     recMode = 'call';
     transLine.classList.remove('err');
-    srcLine.classList.remove('dim');
-    srcLine.textContent = (nextRecLang() === 'ko-KR' ? '연속 통역(한국어) 듣는 중…' : '연속 통역(English) 듣는 중…');
+    transLine.textContent = '마이크 연결 중…';
     setButtons(); updateStatus();
-    startRecognizer(nextRecLang(), true);
+    var ok = await startMeter();
+    if(!ok || !callActive){ callActive = false; recMode = null; stopMeter(); setButtons(); updateStatus(); return; }
+    speechActive = false; lastLoudAt = performance.now(); chunkStartAt = 0;
+    if(!startMediaChunk()){ callActive = false; recMode = null; stopMeter(); setButtons(); updateStatus(); return; }
+    transLine.textContent = '연속 통역 중… 잠깐 멈추면 자동으로 옮겨 드려요';
   }
   function stopCall(){
     if(!callActive) return;
-    var leftover = chunkText;
     callActive = false;
-    killRecognizer();
+    recMode = null;
+    finishMediaChunk(chunkHasSpeech, !chunkHasSpeech);
     stopMeter();
-    setButtons(); updateStatus(); resetLive();
-    if(leftover && leftover.length >= 1) enqueueChunk(leftover);
+    setButtons(); updateStatus();
   }
   function flushAndSwitchLang(){
     if(!callActive || recMode !== 'call') return;
-    var leftover = chunkText;
-    killRecognizer();
-    if(leftover && leftover.length >= 1) enqueueChunk(leftover);
-    recRestartTimer = setTimeout(function(){
-      if(callActive){ recMode = 'call'; startRecognizer(nextRecLang(), true); }
-    }, 200);
+    finishMediaChunk(chunkHasSpeech, !chunkHasSpeech);
+    speechActive = false; chunkStartAt = 0;
+    startMediaChunk();
   }
 
   /* ════════════════ 데모 모드 ════════════════ */
