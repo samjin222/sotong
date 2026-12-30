@@ -14,6 +14,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="소통">
+<!-- Vercel Web Analytics -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 <style>
   :root{
     --bg:#0b1327;
@@ -62,27 +65,32 @@
   }
 
   /* ───── header ───── */
-  .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
   .brand{display:flex;align-items:center;gap:10px;min-width:0}
   .logo{width:42px;height:42px;border-radius:13px;display:block;box-shadow:0 6px 16px rgba(0,0,0,.45),0 0 0 1px rgba(148,180,255,.16);flex:none}
-  .brand-tx{min-width:0}
+  .brand-tx{min-width:0;overflow:hidden}
   h1{
-    margin:0;font-size:22px;font-weight:800;letter-spacing:.02em;line-height:1.15;
+    margin:0;font-size:22px;font-weight:800;letter-spacing:.02em;line-height:1.15;white-space:nowrap;
     background:linear-gradient(100deg,#ffffff 10%,#b9f7ee 55%,var(--gold) 100%);
     -webkit-background-clip:text;background-clip:text;color:transparent;
   }
-  .tagline{margin:1px 0 0;font-size:11px;color:var(--muted);letter-spacing:.01em;white-space:nowrap}
-  .top-actions{display:flex;align-items:center;gap:7px;flex:none}
+  .tagline{margin:1px 0 0;font-size:11px;color:var(--muted);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top-actions{display:flex;align-items:center;gap:6px;flex:none}
   .chip{
     appearance:none;border:1px solid var(--line);background:rgba(148,180,255,.08);
     color:#dbe5fb;font-weight:800;cursor:pointer;
     transition:transform .08s ease, background .15s, border-color .15s;
   }
   .chip:active{transform:scale(.94)}
+  .chip.pair{
+    font-size:12px;letter-spacing:.01em;padding:8px 9px;border-radius:999px;
+    border-color:rgba(245,196,81,.4);color:#ffe4a0;background:rgba(245,196,81,.1);
+    white-space:nowrap;
+  }
   .chip.dir{
-    font-size:12.5px;letter-spacing:.02em;padding:8px 12px;border-radius:999px;
+    font-size:12.5px;letter-spacing:.02em;padding:8px 9px;border-radius:999px;
     border-color:rgba(45,212,191,.38);color:#9ff3e9;background:rgba(45,212,191,.1);
-    min-width:86px;text-align:center;
+    min-width:74px;text-align:center;white-space:nowrap;
   }
   .chip.gear{width:40px;height:40px;border-radius:13px;font-size:17px;display:flex;align-items:center;justify-content:center;padding:0}
 
@@ -325,6 +333,18 @@
   }
   .ghost-btn.full{width:100%;margin-top:10px;padding:12px}
   .ghost-btn:active{transform:scale(.96)}
+  .seg-row{display:flex;gap:6px;margin-top:9px}
+  .seg-btn{
+    flex:1;min-width:0;border:1px solid var(--line);border-radius:11px;
+    background:rgba(148,180,255,.08);color:#cdd8f0;
+    font-size:12.5px;font-weight:800;padding:9px 4px;cursor:pointer;white-space:nowrap;
+    transition:transform .08s, background .15s, color .15s;
+  }
+  .seg-btn:active{transform:scale(.96)}
+  .seg-btn.on{
+    color:#032e29;background:linear-gradient(135deg,#8cf3e8,var(--teal));
+    border-color:transparent;box-shadow:0 4px 14px rgba(45,212,191,.25);
+  }
   .set-block select{
     background:#0a142c;color:var(--ink);border:1px solid var(--line);border-radius:10px;
     padding:8px 10px;font:inherit;font-size:16px;font-weight:700;outline:none;
@@ -349,12 +369,15 @@
   }
   .toast.show{opacity:1;transform:translate(-50%,0)}
 
-  @media (max-width:370px){
+  @media (max-width:389px){
     .tagline{display:none}
+  }
+  @media (max-width:370px){
     .trans-line{font-size:23px;min-height:62px}
     .big .big-ico{font-size:27px}
     .big .big-main{font-size:16px}
-    .chip.dir{min-width:78px;padding:7px 10px;font-size:12px}
+    .chip.pair{font-size:11.5px;padding:7px 8px}
+    .chip.dir{min-width:70px;padding:7px 8px;font-size:12px}
     .mini-btn{font-size:12px;padding:6px 10px}
   }
   @media (max-height:640px){
@@ -379,6 +402,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <button id="pairBtn" class="chip pair" type="button" aria-label="언어 바꾸기 (영어/일본어/자동)" title="언어 바꾸기: 🇺🇸 영어 ↔ 한국어 · 🇯🇵 일본어 ↔ 한국어 · 🌐 자동">🇺🇸 EN</button>
       <button id="dirBtn" class="chip dir" type="button" aria-label="통역 방향 바꾸기">EN → KO</button>
       <button id="setBtn" class="chip gear" type="button" aria-label="설정">⚙️</button>
     </div>
@@ -418,7 +442,7 @@
       <div id="emptyState" class="empty">
         <div class="empty-title">🎧 말하면 바로 통역해 드려요</div>
         <p><b>🎙️ 마이크</b> — 한 번 말하고 바로 번역<br><b>📞 전화</b> — 켜 두면 문장마다 끊어 계속 통역<br><b>⚙️ 설정</b> — Gemini API 키를 넣으면 진짜 번역!</p>
-        <p class="empty-sub">키 없이도 바로 체험할 수 있어요</p>
+        <p class="empty-sub">키 없이도 바로 체험할 수 있어요<br>🇺🇸 EN ↔ KO · 🇯🇵 JA ↔ KO · 🌐 자동 — 맨 위 언어 버튼으로 골라요</p>
         <button id="emptyDemoBtn" class="primary-btn" type="button">▶ 데모로 먼저 체험해 보기</button>
       </div>
       <div id="tList"></div>
@@ -452,6 +476,16 @@
   <div class="d-head">
     <h2>⚙️ 설정</h2>
     <button id="setClose" class="d-close" type="button" aria-label="닫기">✕</button>
+  </div>
+
+  <div class="set-block">
+    <div class="set-title">🌐 언어 모드</div>
+    <div id="langModeRow" class="seg-row" role="group" aria-label="언어 모드 선택">
+      <button class="seg-btn" data-dir="en" type="button">🇺🇸 EN ↔ KO</button>
+      <button class="seg-btn" data-dir="ja" type="button">🇯🇵 JA ↔ KO</button>
+      <button class="seg-btn" data-dir="auto" type="button">🌐 자동</button>
+    </div>
+    <p class="note">고른 뒤 맨 위 방향 버튼을 누르면 <b>EN → KO ↔ KO → EN</b>, <b>JA → KO ↔ KO → JA</b>처럼 방향만 바로 바뀌어요.<br><b>자동</b>은 한국어·영어·일본어를 알아서 감지해서, 외국어는 한국어로 / 한국어는 직전에 들린 외국어(일본어 또는 영어)로 옮겨요.</p>
   </div>
 
   <div class="set-block">
@@ -570,13 +604,17 @@
       <span class="set-title">🗣️ 영어 목소리</span>
       <select id="enVoiceSel" aria-label="영어 목소리 선택" style="max-width:56%"></select>
     </div>
+    <div class="set-row" style="margin-top:8px">
+      <span class="set-title">🗣️ 일본어 목소리</span>
+      <select id="jaVoiceSel" aria-label="일본어 목소리 선택" style="max-width:56%"></select>
+    </div>
     <button id="voiceTestBtn" class="ghost-btn full" type="button" style="margin-top:10px">🔊 선택한 목소리 미리 듣기</button>
     <p class="note">기본은 폰에 깔린 목소리 중에서 골라요. <b>AI 음성</b>은 Gemini TTS로 성우급 목소리로 읽어요(키 필요 · 말하기 속도는 배속으로 반영 · 실패하면 기기 목소리로 자동 대체).</p>
   </div>
 
   <div class="set-block">
     <div class="set-title">🎬 데모 모드</div>
-    <p class="note">API 키 없이도 모건 프리먼 · 제이미 폭스 대화 4덩어리로 <b>중간 끊어 듣기 → 문맥 → 큰 자막 → 음성 출력</b>을 그대로 체험해요.</p>
+    <p class="note">API 키 없이도 모건 프리먼 · 제이미 폭스 대화(🇺🇸 EN ↔ KO) 또는 일본 여행 회화(🇯🇵 JA ↔ KO 모드) 4덩어리로 <b>중간 끊어 듣기 → 문맥 → 큰 자막 → 음성 출력</b>을 그대로 체험해요. 맨 위 언어 버튼을 🇯🇵 JA로 바꾸면 일본 여행 회화 데모가 나와요.</p>
     <button id="demoRun" class="primary-btn full" type="button">▶ 데모 재생</button>
   </div>
 
@@ -589,6 +627,7 @@
   <div class="set-block">
     <div class="set-title">💡 사용 팁</div>
     <p class="note">
+      · 🇯🇵 <b>일본어</b>: 맨 위 <b>🇺🇸 EN</b> 버튼을 눌러 <b>🇯🇵 JA</b>로 바꾸고, 방향 버튼(JA → KO ↔ KO → JA)으로 말하는 쪽을 골라요. 한국어 → 일본어는 공손한 です/ます체로 옮겨요<br>
       · 🎙️ <b>마이크</b>: 한 번 말하고 번역 (눈으로 보기 좋아요)<br>
       · 📞 <b>전화</b>: 한 번 누르면 계속 들으며 문장마다 끊어 번역하고 읽어 줘요<br>
       · ⚡ <b>실시간 동시통역</b>: ⚙️ 설정 → 통역 엔진을 실시간(Live)으로 바꾸고 🎙️/📞 → 말하는 대로 바로 통역 음성이 나와요<br>
@@ -608,9 +647,10 @@
   var LS_KEY = 'sotong_gemini_key';
   var LS_SET = 'sotong_settings_v1';
   var LS_HIST = 'sotong_history_v1';
-  var DEFAULTS = { model: 'gemini-3.5-flash-lite', pauseMs: 1000, maxChunkMs: 10000, ctxN: 3, ttsOn: false, rate: 1.05, pitch: 1.0, koVoice: '', enVoice: '', dir: 'en-ko', engine: 'standard', ttsEngine: 'browser', ttsModel: 'gemini-3.8-flash-lite-tts', ttsVoice: 'Kore' };
-  var DIRS = ['en-ko', 'ko-en', 'auto'];
-  var DIR_LABEL = { 'en-ko': 'EN → KO', 'ko-en': 'KO → EN', 'auto': '자동 ↻' };
+  var DEFAULTS = { model: 'gemini-3.5-flash-lite', pauseMs: 1000, maxChunkMs: 10000, ctxN: 3, ttsOn: false, rate: 1.05, pitch: 1.0, koVoice: '', enVoice: '', jaVoice: '', dir: 'en-ko', engine: 'standard', ttsEngine: 'browser', ttsModel: 'gemini-3.8-flash-lite-tts', ttsVoice: 'Kore' };
+  var DIRS = ['en-ko', 'ko-en', 'ja-ko', 'ko-ja', 'auto'];
+  var DIR_LABEL = { 'en-ko': 'EN → KO', 'ko-en': 'KO → EN', 'ja-ko': 'JA → KO', 'ko-ja': 'KO → JA', 'auto': '자동 ↻' };
+  var PAIR_LABEL = { en: '🇺🇸 EN', ja: '🇯🇵 JA', auto: '🌐 자동' };
   var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-helium'];
   var ENGINES = ['standard', 'live'];
   var LIVE_MODEL = 'gemini-3.5-live-translate-preview';
@@ -629,11 +669,13 @@
   var SYS_PROMPT = [
     "너는 현장에서 바로 일하는 '자연스러운 구어체 동시통역사'다. 규칙:",
     '1. 직전 맥락(앞 대화)을 참고해서 대명사(it, he, she, that), 농담, 유머, 반어, 고유명사, 영화·드라마·유명인 인용을 문맥에 맞게 자연스럽게 살려 번역한다.',
-    '2. 유명인·작품·브랜드 이름은 한국어에서 널리 쓰는 표기를 쓴다. (예: Morgan Freeman → 모건 프리먼, Jamie Foxx → 제이미 폭스, Seven → 세븐)',
+    '2. 유명인·작품·브랜드·지명 이름은 한국어에서 널리 쓰는 표기를 쓴다. (예: Morgan Freeman → 모건 프리먼, Jamie Foxx → 제이미 폭스, 新宿 → 신주쿠, ラーメン → 라멘)',
     '3. 실제 말하듯 짧고 자연스러운 구어체로 번역한다. 설명, 의역 노트, 대괄호 주석을 붙이지 않는다.',
     '4. 음성 인식(받아쓰기)이 조금 틀렸어도 문맥으로 바로잡아 뜻이 통하게 해석한다.',
     "5. 번역문 한 줄만 출력한다. 원문 반복, 따옴표로 감싸기, 인사말, '번역:' 같은 접두어, 줄바꿈을 넣지 않는다.",
-    '6. 방향은 [이번 방향]을 따른다. 원문이 이미 대상 언어처럼 보여도 지시된 방향으로 옮긴다.'
+    '6. 방향은 [이번 방향]을 따른다. 원문이 이미 대상 언어처럼 보여도 지시된 방향으로 옮긴다.',
+    '7. 일본어 → 한국어: 일본어의 생략된 주어와 경어(です/ます/敬語)·반말을 상황에 맞게 자연스러운 한국어 구어체로 옮긴다. (딱딱한 번역투 금지)',
+    '8. 한국어 → 일본어: 여행 현장(식당·호텔·택시·쇼핑·역)에서 바로 쓸 수 있는 자연스럽고 공손한 일본어(です/ます体)로 옮긴다. 한자+가나로 쓰고 로마자·후리가나·주석은 넣지 않는다.'
   ].join('\n');
 
   var DEMO = [
@@ -655,9 +697,17 @@
     }
   ];
 
+  // 🇯🇵 일본 여행 회화 데모 (JA ↔ KO 모드에서 재생)
+  var DEMO_JA = [
+    { ja: 'いらっしゃいませ。何名様ですか？', ko: '어서 오세요. 몇 분이세요?' },
+    { ja: 'お会計はカードで払えますか？', ko: '계산은 카드로도 되나요?' },
+    { ja: 'チェックアウトは何時までですか？', ko: '체크아웃은 몇 시까지인가요?' },
+    { ja: 'すみません、写真を撮ってもらえますか？', ko: '저기요, 사진 좀 찍어 주실 수 있나요?' }
+  ];
+
   /* ════════════════ DOM ════════════════ */
   function $(id){ return document.getElementById(id); }
-  var statusPill = $('statusPill'), statusText = $('statusText'), dirBtn = $('dirBtn'), setBtn = $('setBtn');
+  var statusPill = $('statusPill'), statusText = $('statusText'), dirBtn = $('dirBtn'), pairBtn = $('pairBtn'), setBtn = $('setBtn');
   var heroCard = $('heroCard'), heroDir = $('heroDir'), origLine = $('origLine'), oFin = $('oFin'), oInt = $('oInt');
   var transLine = $('transLine'), meter = $('meter'), ctxMeter = $('ctxMeter'), ctxDots = $('ctxDots');
   var skipBtn = $('skipBtn'), demoBtn = $('demoBtn'), ttsChip = $('ttsChip'), copyBtn = $('copyBtn'), clearBtn = $('clearBtn');
@@ -670,10 +720,10 @@
   var maxRange = $('maxRange'), maxVal = $('maxVal'), ctxSel = $('ctxSel');
   var ttsChk = $('ttsChk'), rateRange = $('rateRange'), rateVal = $('rateVal');
   var pitchRange = $('pitchRange'), pitchVal = $('pitchVal');
-  var koVoiceSel = $('koVoiceSel'), enVoiceSel = $('enVoiceSel'), voiceTestBtn = $('voiceTestBtn');
+  var koVoiceSel = $('koVoiceSel'), enVoiceSel = $('enVoiceSel'), jaVoiceSel = $('jaVoiceSel'), voiceTestBtn = $('voiceTestBtn');
   var engineSel = $('engineSel'), ttsEngineSel = $('ttsEngineSel'), ttsModelSel = $('ttsModelSel'), ttsVoiceSel = $('ttsVoiceSel'), aiTtsBox = $('aiTtsBox');
   var liveBadge = $('liveBadge');
-  var demoRun = $('demoRun'), installBtn = $('installBtn'), installNote = $('installNote');
+  var demoRun = $('demoRun'), installBtn = $('installBtn'), installNote = $('installNote'), langModeRow = $('langModeRow');
   var toastEl = $('toast');
 
   /* ════════════════ 상태 ════════════════ */
@@ -696,7 +746,9 @@
   var recRestartTimer = null, micStopTimer = null, recErrTimes = [];
   var liveRecTick = null;
 
-  var demoRunning = false, demoStartAt = 0, demoTimers = [];
+  var demoRunning = false, demoStartAt = 0, demoTimers = [], demoItems = [];
+  var lastLang = 'en';                          // 자동 모드: 직전에 들린 외국어(ko가 아닐 때 ja/en) 기억
+  var dirByPair = { en: 'en-ko', ja: 'ja-ko' }; // 짝별 마지막 방향 기억
 
   var jobQueue = [], jobBusy = false, busyCount = 0;
 
@@ -766,7 +818,11 @@
     settings.pitch = Math.min(1.35, Math.max(0.75, Number(settings.pitch) || DEFAULTS.pitch));
     settings.koVoice = String(settings.koVoice || '');
     settings.enVoice = String(settings.enVoice || '');
+    settings.jaVoice = String(settings.jaVoice || '');
     settings.ttsOn = settings.ttsOn !== false;
+    if(settings.dir === 'ja-ko' || settings.dir === 'ko-ja'){ dirByPair.ja = settings.dir; lastLang = 'ja'; }
+    if(settings.dir === 'en-ko' || settings.dir === 'ko-en'){ dirByPair.en = settings.dir; lastLang = 'en'; }
+    if(settings.dir === 'auto') autoLang = (lastLang === 'ja') ? 'ja-JP' : 'en-US';
 
     // 기록 복원
     try{
@@ -776,7 +832,7 @@
           if(it && typeof it.orig === 'string' && typeof it.trans === 'string' && it.orig && it.trans){
             addHistoryItem({
               id: uid(), t: Number(it.t) || Date.now(), orig: it.orig, trans: it.trans,
-              pending: false, error: false, tgt: it.tgt === 'en' ? 'en' : 'ko',
+              pending: false, error: false, tgt: (it.tgt === 'en' || it.tgt === 'ja') ? it.tgt : 'ko',
               dirLabel: it.dirLabel || '', demo: !!it.demo, live: !!it.live
             }, { silent: true });
           }
@@ -922,7 +978,7 @@
     play.setAttribute('aria-label', '다시 듣기');
     play.textContent = '🔊';
     play.addEventListener('click', function(){
-      if(!item.pending && !item.error && item.trans) speakText(item.trans, item.tgt === 'en' ? 'en-US' : 'ko-KR');
+      if(!item.pending && !item.error && item.trans) speakText(item.trans, ttsLangFor(item.tgt));
     });
 
     var loui = document.createElement('button');
@@ -958,6 +1014,7 @@
     }
     lines.push('');
     lines.push('[번역할 문장]');
+    if(item.dirLabel) lines.push('방향: ' + item.dirLabel);
     lines.push('원문: ' + item.orig);
     if(item.trans && !item.pending && !item.error) lines.push('기존 번역: ' + item.trans);
     var payload = lines.join('\n');
@@ -1024,7 +1081,7 @@
   function copyHistory(){
     var rows = history.filter(function(it){ return !it.pending && !it.error; });
     if(!rows.length){ toast('복사할 기록이 없어요'); return; }
-    var text = rows.map(function(it){ return '[' + fmtTime(it.t) + '] ' + it.orig + '\n→ ' + it.trans; }).join('\n\n');
+    var text = rows.map(function(it){ return '[' + fmtTime(it.t) + (it.dirLabel ? ' ' + it.dirLabel : '') + '] ' + it.orig + '\n→ ' + it.trans; }).join('\n\n');
     var fallback = function(){
       try{
         var ta = document.createElement('textarea');
@@ -1040,38 +1097,87 @@
   }
 
   /* ════════════════ 방향 ════════════════ */
-  function resolveDirection(text){
-    var src;
-    if(settings.dir === 'en-ko') src = 'en';
-    else if(settings.dir === 'ko-en') src = 'ko';
-    else {
-      var ko = (text.match(/[가-힣]/g) || []).length;
-      var en = (text.match(/[A-Za-z]/g) || []).length;
-      src = ko > en ? 'ko' : 'en';
-    }
-    var tgt = src === 'en' ? 'ko' : 'en';
-    return {
-      src: src, tgt: tgt,
-      label: src === 'en' ? '영어 → 한국어' : '한국어 → 영어',
-      short: src === 'en' ? 'EN → KO' : 'KO → EN'
-    };
+  function detectSrc(text){
+    var s = String(text || '');
+    var ko = (s.match(/[\uac00-\ud7a3]/g) || []).length;
+    var kana = (s.match(/[\u3040-\u30ff\u31f0-\u31ff]/g) || []).length;
+    var han = (s.match(/[\u4e00-\u9fff]/g) || []).length;
+    var en = (s.match(/[A-Za-z]/g) || []).length;
+    if(kana > 0) return 'ja';
+    if(ko > 0 && ko >= en) return 'ko';
+    if(han > 0 && en === 0) return 'ja';
+    if(en > 0) return 'en';
+    if(ko > 0) return 'ko';
+    return han > 0 ? 'ja' : 'en';
   }
-  function cycleDir(){
-    var i = DIRS.indexOf(settings.dir);
-    settings.dir = DIRS[(i + 1) % DIRS.length];
+  function dirShortLabel(src, tgt){
+    var nm = { en: 'EN', ko: 'KO', ja: 'JA' };
+    return (nm[src] || 'EN') + ' → ' + (nm[tgt] || 'KO');
+  }
+  function dirFullLabel(src, tgt){
+    var nm = { en: '영어', ko: '한국어', ja: '일본어' };
+    return (nm[src] || '영어') + ' → ' + (nm[tgt] || '한국어');
+  }
+  function resolveDirection(text){
+    var src, tgt;
+    if(settings.dir === 'en-ko'){ src = 'en'; tgt = 'ko'; }
+    else if(settings.dir === 'ko-en'){ src = 'ko'; tgt = 'en'; }
+    else if(settings.dir === 'ja-ko'){ src = 'ja'; tgt = 'ko'; }
+    else if(settings.dir === 'ko-ja'){ src = 'ko'; tgt = 'ja'; }
+    else {
+      src = detectSrc(text);
+      if(src === 'ko') tgt = (lastLang === 'ja') ? 'ja' : 'en';
+      else tgt = 'ko';
+    }
+    return { src: src, tgt: tgt, label: dirFullLabel(src, tgt), short: dirShortLabel(src, tgt) };
+  }
+  function currentPair(){
+    if(settings.dir === 'auto') return 'auto';
+    if(settings.dir === 'ja-ko' || settings.dir === 'ko-ja') return 'ja';
+    return 'en';
+  }
+  function syncLangModeUI(){
+    if(!langModeRow || !langModeRow.children) return;
+    var cur = currentPair();
+    for(var i = 0; i < langModeRow.children.length; i++){
+      var b = langModeRow.children[i];
+      var p = (b.dataset && b.dataset.dir) ? b.dataset.dir : '';
+      if(b.classList) b.classList.toggle('on', p === cur);
+    }
+  }
+  function applyDir(next, toastMsg, keepQuiet){
+    if(DIRS.indexOf(next) === -1) next = 'en-ko';
+    settings.dir = next;
+    if(next === 'en-ko' || next === 'ko-en'){ dirByPair.en = next; lastLang = 'en'; }
+    if(next === 'ja-ko' || next === 'ko-ja'){ dirByPair.ja = next; lastLang = 'ja'; }
+    if(next === 'auto') autoLang = (lastLang === 'ja') ? 'ja-JP' : 'en-US';
     saveSettings();
-    dirBtn.textContent = DIR_LABEL[settings.dir];
-    heroDir.textContent = DIR_LABEL[settings.dir];
-    if(settings.dir === 'auto') autoLang = 'en-US';
+    dirBtn.textContent = DIR_LABEL[settings.dir] || DIR_LABEL['en-ko'];
+    if(pairBtn) pairBtn.textContent = PAIR_LABEL[currentPair()] || PAIR_LABEL.en;
+    if(!demoRunning) heroDir.textContent = DIR_LABEL[settings.dir];
+    syncLangModeUI();
     if(callActive) flushAndSwitchLang();
     if(liveActive){ stopLive(true); toast('방향을 바꿔서 실시간 통역을 멈췄어요. 다시 시작하면 새 방향으로 통역해요', 3200); return; }
-    if(settings.dir === 'auto') toast('자동 모드: 영어 ↔ 한국어를 번갈아 인식해요');
-    else if(settings.dir === 'en-ko') toast('영어 → 한국어로 통역해요');
-    else toast('한국어 → 영어로 통역해요');
+    if(!keepQuiet && toastMsg) toast(toastMsg, 3000);
+  }
+  function cycleDir(){
+    var d = settings.dir;
+    if(d === 'en-ko') applyDir('ko-en', '한국어 → 영어로 통역해요');
+    else if(d === 'ko-en') applyDir('en-ko', '영어 → 한국어로 통역해요');
+    else if(d === 'ja-ko') applyDir('ko-ja', '한국어 → 일본어로 통역해요 (공손한 です/ます체)');
+    else if(d === 'ko-ja') applyDir('ja-ko', '일본어 → 한국어로 통역해요');
+    else applyDir('en-ko', '자동 모드에서 영어 → 한국어로 바꿨어요');
+  }
+  function cyclePair(){
+    var cur = currentPair();
+    var next = cur === 'en' ? 'ja' : (cur === 'ja' ? 'auto' : 'en');
+    if(next === 'ja') applyDir(dirByPair.ja || 'ja-ko', '🇯🇵 일본어 ↔ 한국어 모드 — 방향 버튼으로 JA → KO ↔ KO → JA');
+    else if(next === 'auto') applyDir('auto', '🌐 자동 모드 — 듣는 말이 한국어·영어·일본어 어느 쪽이든 알아서 통역해요');
+    else applyDir(dirByPair.en || 'en-ko', '🇺🇸 영어 ↔ 한국어 모드 — 방향 버튼으로 EN → KO ↔ KO → EN');
   }
 
   /* ════════════════ 번역 (Gemini) ════════════════ */
-  function buildPrompt(item, dir){
+  function buildTextPrompt(item, dir){
     var parts = [];
     if(contextBasket.length){
       parts.push('[직전 맥락 — 참고만 하고 반복 출력하지 말 것]');
@@ -1079,16 +1185,26 @@
       parts.push('');
     }
     parts.push('[이번 방향] ' + dir.label);
+    if(dir.src === 'ja') parts.push('[원문] 일본어 — 생략된 주어와 경어(です/ます/敬語)를 상황에 맞게 풀어 자연스러운 한국어로 옮긴다.');
     parts.push('[번역할 원문] ' + item.orig);
-    parts.push('[출력] 위 원문을 ' + (dir.tgt === 'ko' ? '자연스러운 한국어' : '자연스러운 영어') + ' 구어체 한 줄로만 통역:');
+    if(dir.tgt === 'ko') parts.push('[출력] 위 원문을 자연스러운 한국어 구어체 한 줄로만 통역:');
+    else if(dir.tgt === 'ja') parts.push('[출력] 위 원문을 여행 현장에서 바로 쓰는 자연스럽고 공손한 일본어(です/ます体, 한자+가나, 로마자 금지) 구어체 한 줄로만 통역:');
+    else parts.push('[출력] 위 원문을 자연스러운 영어 구어체 한 줄로만 통역:');
     return parts.join('\n');
+  }
+  function buildAudioDirRule(dir){
+    if(dir.src === 'en' && dir.tgt === 'ko') return '영어 음성을 자연스러운 한국어 구어체로 통역하세요. 한국어만 들리거나 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. 영문+한글이 섞이면 영문 부분까지 자연스러운 한국어로 옮기세요. lang은 "en".';
+    if(dir.src === 'ko' && dir.tgt === 'en') return '한국어 음성을 자연스러운 영어 구어체로 통역하세요. 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. lang은 "ko".';
+    if(dir.src === 'ja' && dir.tgt === 'ko') return '일본어 음성을 자연스러운 한국어 구어체로 통역하세요. 반발·존댓말·경어(けいご)와 식당·호텔·쇼핑·역 같은 여행 현장 표현을 상황에 맞게 자연스럽게 옮기세요. 일본어가 아닌 한국어만 들리거나 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. lang은 "ja".';
+    if(dir.src === 'ko' && dir.tgt === 'ja') return '한국어 음성을 여행 현장(식당·호텔·택시·쇼핑·역)에서 바로 쓰는 자연스럽고 공손한 일본어(です/ます体)로 통역하세요. orig는 들린 한국어 그대로, trans는 한자+가나 일본어로 씁니다(로마자·후리가나 금지). 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. lang은 "ko".';
+    return '들리는 언어를 자동 감지하세요(한국어·영어·일본어). 일본어나 영어면 자연스러운 한국어로, 한국어면 ' + (dir.tgt === 'ja' ? '자연스럽고 공손한 일본어(です/ます体)' : '자연스러운 영어') + '로 통역하세요. 두 언어가 섞여 있으면 주 언어를 기준으로 상대 언어로 통역하세요. 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. lang은 들린 언어 코드(ko/en/ja)를 쓰세요.';
   }
   function cleanOut(t){
     var s = String(t || '').replace(/\r/g, '').trim();
     s = s.replace(/^```[a-zA-Z]*\s*/, '').replace(/```$/, '').trim();
     var lines = s.split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
     s = lines.length ? lines[0] : '';
-    s = s.replace(/^(번역|통역|한국어|영어|한국어 번역|영어 번역|Translation)\s*[:：]\s*/i, '');
+    s = s.replace(/^(번역|통역|한국어|영어|일본어|한국어 번역|영어 번역|일본어 번역|Translation)\s*[:：]\s*/i, '');
     s = s.replace(/^["“”'‘’「」『』]+/, '').replace(/["“”'‘’「」『』]+$/, '');
     return s.trim();
   }
@@ -1177,14 +1293,15 @@
           e0.userMessage = 'API 키가 없어요. ⚙️ 설정에서 Gemini 키를 넣거나 데모로 먼저 체험해 보세요.';
           throw e0;
         }
-        var out = await callGemini(settings.model, apiKey, SYS_PROMPT, buildPrompt(job.item, job.dir));
+        var out = await callGemini(settings.model, apiKey, SYS_PROMPT, buildTextPrompt(job.item, job.dir));
         job.item.trans = out; job.item.pending = false; job.item.error = false;
         updateHistoryItem(job.item);
         if(history.length && history[history.length - 1].id === job.item.id) setHero(job.item);
         pushContext(job.item.orig, out, false);
+        if(job.dir.src === 'ja' || job.dir.src === 'en') lastLang = job.dir.src;
         maybeSpeak(out, job.dir.tgt);
         if(settings.dir === 'auto'){
-          var nextLang = job.dir.src === 'en' ? 'ko-KR' : 'en-US';
+          var nextLang = job.dir.tgt === 'ja' ? 'ja-JP' : (job.dir.tgt === 'en' ? 'en-US' : 'ko-KR');
           if(nextLang !== autoLang){
             autoLang = nextLang;
             if(callActive) flushAndSwitchLang();
@@ -1208,13 +1325,15 @@
     catch(e){ voices = []; }
     populateVoiceSelects();
   }
+  // 언어 코드 엄격 매칭: 'ja' 또는 'ja-…'만 통과 ('kok-IN' 같은 다른 언어가 끼지 않게)
+  function voiceLangMatch(v, prefix){
+    var l = String((v && v.lang) || '').toLowerCase().replace('_', '-');
+    return l === prefix || l.indexOf(prefix + '-') === 0;
+  }
   function populateVoiceSelects(){
-    if(!koVoiceSel || !enVoiceSel) return;
+    if(!koVoiceSel || !enVoiceSel || !jaVoiceSel) return;
     function fill(sel, prefix, saved){
-      var list = voices.filter(function(v){
-        var l = (v.lang || '').toLowerCase().replace('_', '-');
-        return l === prefix || l.indexOf(prefix + '-') === 0;
-      });
+      var list = voices.filter(function(v){ return voiceLangMatch(v, prefix); });
       var prev = saved || '';
       sel.innerHTML = '';
       var opt0 = document.createElement('option');
@@ -1233,17 +1352,15 @@
     }
     fill(koVoiceSel, 'ko', settings.koVoice);
     fill(enVoiceSel, 'en', settings.enVoice);
+    fill(jaVoiceSel, 'ja', settings.jaVoice);
   }
   function pickVoice(lang){
     try{
       if(!voices.length) loadVoices();
-      var prefix = lang.slice(0, 2).toLowerCase();
-      var list = voices.filter(function(v){
-        var l = (v.lang || '').toLowerCase().replace('_', '-');
-        return l === prefix || l.indexOf(prefix + '-') === 0;
-      });
+      var prefix = String(lang || 'ko-KR').slice(0, 2).toLowerCase();
+      var list = voices.filter(function(v){ return voiceLangMatch(v, prefix); });
       if(!list.length) return null;
-      var wanted = prefix === 'ko' ? settings.koVoice : settings.enVoice;
+      var wanted = prefix === 'ko' ? settings.koVoice : (prefix === 'ja' ? settings.jaVoice : settings.enVoice);
       if(wanted){
         var hit = list.find(function(v){ return (v.voiceURI || v.name) === wanted || v.name === wanted; });
         if(hit) return hit;
@@ -1280,9 +1397,14 @@
     ttsQueue.push({ text: text, lang: lang || 'ko-KR' });
     pumpTts();
   }
+  function ttsLangFor(tgt){
+    if(tgt === 'ja') return 'ja-JP';
+    if(tgt === 'en') return 'en-US';
+    return 'ko-KR';
+  }
   function maybeSpeak(text, tgt){
     if(!settings.ttsOn) return;
-    speakText(text, tgt === 'en' ? 'en-US' : 'ko-KR');
+    speakText(text, ttsLangFor(tgt));
   }
   function pumpTts(){
     if(ttsBusy) return;
@@ -1567,6 +1689,13 @@
       .replace(/\\\\/g, '\\')
       .trim();
   }
+  function normLang(x){
+    var s = String(x || '').trim().toLowerCase();
+    if(s === 'ko' || s === 'kr' || s === 'kor' || s === 'korean' || s === '한국어') return 'ko';
+    if(s === 'ja' || s === 'jp' || s === 'jpn' || s === 'japanese' || s === '日本語' || s === '일본어') return 'ja';
+    if(s === 'en' || s === 'eng' || s === 'english' || s === '영어') return 'en';
+    return '';
+  }
   function parseAudioJson(raw){
     var s = String(raw || '').trim();
     s = s.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
@@ -1577,7 +1706,7 @@
       return {
         orig: String(obj.orig || '').trim(),
         trans: String(obj.trans || '').trim(),
-        lang: String(obj.lang || '').trim().toLowerCase()
+        lang: normLang(obj.lang) || String(obj.lang || '').trim().toLowerCase()
       };
     }catch(e){
       // 대사 안에 이스케이프 안 된 큰따옴표(")가 들어와 JSON.parse가 실패할 때 안전하게 추출
@@ -1588,7 +1717,7 @@
         return {
           orig: mOrig ? unescJsonStr(mOrig[1]) : '',
           trans: mTrans ? unescJsonStr(mTrans[1]) : '',
-          lang: mLang ? String(mLang[1] || '').trim().toLowerCase() : ''
+          lang: mLang ? (normLang(mLang[1]) || String(mLang[1] || '').trim().toLowerCase()) : ''
         };
       }
       var fallback = cleanOut(raw);
@@ -1600,10 +1729,12 @@
     var gen = { temperature: 0.25, topP: 0.9, maxOutputTokens: 500, responseMimeType: 'application/json' };
     if(model.indexOf('3.6') !== -1) gen.thinkingConfig = { thinkingLevel: 'LOW' };
     else if(model === 'gemini-helium') gen.thinkingConfig = { thinkingLevel: 'minimal' };
-    var dirRule = '';
-    if(settings.dir === 'en-ko') dirRule = '영어 음성을 자연스러운 한국어 구어체로 통역하세요. 한국어만 들리거나 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. 영문+한글이 섞이면 영문 부분까지 자연스러운 한국어로 옮기세요.';
-    else if(settings.dir === 'ko-en') dirRule = '한국어 음성을 자연스러운 영어 구어체로 통역하세요. 잡음뿐이면 orig와 trans를 빈 문자열로 두세요.';
-    else dirRule = '들리는 언어를 자동 감지하세요. 영어면 한국어로, 한국어면 영어로 자연스러운 구어체 통역을 하세요. 두 언어가 섞여 있으면 주 언어를 기준으로 상대 언어로 통역하세요.';
+    var dirForRule = { src: 'auto', tgt: (lastLang === 'ja' ? 'ja' : 'en') };
+    if(settings.dir === 'en-ko') dirForRule = { src: 'en', tgt: 'ko' };
+    else if(settings.dir === 'ko-en') dirForRule = { src: 'ko', tgt: 'en' };
+    else if(settings.dir === 'ja-ko') dirForRule = { src: 'ja', tgt: 'ko' };
+    else if(settings.dir === 'ko-ja') dirForRule = { src: 'ko', tgt: 'ja' };
+    var dirRule = buildAudioDirRule(dirForRule);
 
     var ctxLines = [];
     if(contextBasket.length){
@@ -1613,7 +1744,7 @@
     var promptText = (ctxLines.length ? ctxLines.join('\n') + '\n\n' : '')
       + '[규칙] ' + dirRule + '\n'
       + '무음·숨소리·배경잡음만 있으면 {"orig":"","trans":"","lang":""}만 반환하세요.\n'
-      + '반드시 JSON 객체 한 개만 반환하세요 (문장 안의 인용 따옴표는 작은따옴표 \' 사용 또는 \\" 로 이스케이프): {"orig":"받아쓰기 원문","trans":"통역문 한 줄","lang":"en 또는 ko"}';
+      + '반드시 JSON 객체 한 개만 반환하세요 (문장 안의 인용 따옴표는 작은따옴표 \' 사용 또는 \\" 로 이스케이프): {"orig":"받아쓰기 원문","trans":"통역문 한 줄","lang":"en 또는 ko 또는 ja"}';
 
     var body = {
       system_instruction: { parts: [{ text: '당신은 실제 사람 옆에서 자연스럽게 말로 통역해 주는 센스 있는 동시통역사입니다. 딱딱한 책 읽기 문어체(~하였습니다, ~하는 것입니다) 대신 실제 대화처럼 매끄러운 구어체로 옮기고, 쉼표로 자연스러운 호흡을 살려 주세요. 반드시 JSON만 출력하세요.' }] },
@@ -1700,15 +1831,25 @@
           busyCount -= 1; updateStatus();
           continue;
         }
-        var srcLang = (out.lang === 'ko' || out.lang === 'en') ? out.lang : (resolveDirection(out.orig || out.trans).src);
-        var tgtLang = srcLang === 'en' ? 'ko' : 'en';
+        var srcLang = normLang(out.lang);
+        var tgtLang;
+        if(settings.dir === 'en-ko'){ srcLang = 'en'; tgtLang = 'ko'; }
+        else if(settings.dir === 'ko-en'){ srcLang = 'ko'; tgtLang = 'en'; }
+        else if(settings.dir === 'ja-ko'){ srcLang = 'ja'; tgtLang = 'ko'; }
+        else if(settings.dir === 'ko-ja'){ srcLang = 'ko'; tgtLang = 'ja'; }
+        else {
+          // 자동: 들린 언어를 먼저 믿고, 비었으면 글자로 추정. 한국어면 직전 외국어(일본어/영어)로.
+          if(srcLang !== 'ko' && srcLang !== 'en' && srcLang !== 'ja') srcLang = detectSrc(out.orig || out.trans);
+          if(srcLang === 'ko') tgtLang = (lastLang === 'ja') ? 'ja' : 'en';
+          else { tgtLang = 'ko'; lastLang = srcLang; }
+        }
         var item = {
           id: uid(), t: Date.now(),
           orig: out.orig || '(음성 입력)',
           trans: out.trans || '',
           pending: false, error: false,
           tgt: tgtLang,
-          dirLabel: srcLang === 'en' ? 'EN → KO' : 'KO → EN',
+          dirLabel: dirShortLabel(srcLang, tgtLang),
           demo: false
         };
         addHistoryItem(item);
@@ -1731,7 +1872,9 @@
 
   /* ════════════════ 실시간 동시통역 (Live Translate · WebSocket) ════════════════ */
   function liveTargetLang(){
-    return settings.dir === 'ko-en' ? 'en' : 'ko';
+    if(settings.dir === 'ko-en') return 'en';
+    if(settings.dir === 'ko-ja') return 'ja';
+    return 'ko';   // en-ko · ja-ko · auto
   }
   function buildLiveSetup(){
     return {
@@ -1857,12 +2000,16 @@
     liveTurnOrig = ''; liveTurnTrans = ''; liveTurnAudio = false;
     if(!orig && !trans) return;
     var tgt = liveTargetLang();
+    var dlabel = 'EN → KO';
+    if(settings.dir === 'ja-ko') dlabel = 'JA → KO';
+    else if(settings.dir === 'ko-ja') dlabel = 'KO → JA';
+    else if(tgt === 'en') dlabel = 'KO → EN';
     var item = {
       id: uid(), t: Date.now(),
       orig: orig || '(음성 입력)',
       trans: trans || (hadAudio ? '🔊 음성 통역' : ''),
       pending: false, error: false, tgt: tgt,
-      dirLabel: tgt === 'en' ? 'KO → EN' : 'EN → KO',
+      dirLabel: dlabel,
       live: true, demo: false
     };
     addHistoryItem(item);
@@ -2314,6 +2461,8 @@
   function nextRecLang(){
     if(settings.dir === 'en-ko') return 'en-US';
     if(settings.dir === 'ko-en') return 'ko-KR';
+    if(settings.dir === 'ja-ko') return 'ja-JP';
+    if(settings.dir === 'ko-ja') return 'ko-KR';
     return autoLang;
   }
   function readResults(e){
@@ -2578,6 +2727,15 @@
   }
 
   /* ════════════════ 데모 모드 ════════════════ */
+  function currentDemoSet(){
+    if(settings.dir === 'ja-ko'){
+      return DEMO_JA.map(function(x){ return { orig: x.ja, trans: x.ko, tgt: 'ko', dirLabel: 'JA → KO' }; });
+    }
+    if(settings.dir === 'ko-ja'){
+      return DEMO_JA.map(function(x){ return { orig: x.ko, trans: x.ja, tgt: 'ja', dirLabel: 'KO → JA' }; });
+    }
+    return DEMO.map(function(x){ return { orig: x.orig, trans: x.trans, tgt: 'ko', dirLabel: 'EN → KO' }; });
+  }
   function runDemo(){
     if(demoRunning){ stopDemo(); return; }
     unlockTts();
@@ -2587,47 +2745,54 @@
     closeDrawer();
     demoRunning = true;
     demoStartAt = performance.now();
+    demoItems = currentDemoSet();
     setButtons(); updateStatus();
-    heroDir.textContent = 'EN → KO';
+    heroDir.textContent = demoItems.length ? demoItems[0].dirLabel : DIR_LABEL[settings.dir];
     transLine.classList.remove('err');
 
-    DEMO.forEach(function(d, i){
+    demoItems.forEach(function(d, i){
       var startAt = 300 + i * STEP_MS;
       var cutAt = startAt + DEMO_CUT_MS;
-      var words = d.orig.split(' ');
-      words.forEach(function(w, wi){
-        var at = startAt + Math.floor((wi / words.length) * DEMO_REVEAL_MS);
+      var hasSpace = d.orig.indexOf(' ') !== -1;
+      var segs = hasSpace ? d.orig.split(' ') : d.orig.split('');
+      var joiner = hasSpace ? ' ' : '';
+      segs.forEach(function(w, wi){
+        var at = startAt + Math.floor((wi / segs.length) * DEMO_REVEAL_MS);
         demoTimers.push(setTimeout(function(){
           if(!demoRunning) return;
-          renderLive('', words.slice(0, wi + 1).join(' '));
+          renderLive('', segs.slice(0, wi + 1).join(joiner));
         }, at));
       });
       demoTimers.push(setTimeout(function(){
         if(demoRunning) demoCommit(i);
       }, cutAt));
     });
-    var lastCut = 300 + (DEMO.length - 1) * STEP_MS + DEMO_CUT_MS;
+    var lastCut = 300 + (demoItems.length - 1) * STEP_MS + DEMO_CUT_MS;
     demoTimers.push(setTimeout(function(){ if(demoRunning) stopDemo(true); }, lastCut + 4200));
-    toast('데모 재생 중 — 중간 끊어 듣기 · 문맥 · 자막 · 음성 출력을 지켜 보세요 🎬', 3200);
+    var ja = (settings.dir === 'ja-ko' || settings.dir === 'ko-ja');
+    if(ja) toast('🇯🇵 일본 여행 회화 데모 재생 중 — 끊어 듣기 · 문맥 · 자막 · 음성 출력을 지켜 보세요 🎬', 3200);
+    else toast('데모 재생 중 — 중간 끊어 듣기 · 문맥 · 자막 · 음성 출력을 지켜 보세요 🎬', 3200);
   }
   function demoCommit(i){
-    var d = DEMO[i];
+    var d = demoItems[i];
+    if(!d) return;
     oFin.textContent = ''; oInt.textContent = '';
     origLine.classList.remove('live');
     var item = {
       id: uid(), t: Date.now(), orig: d.orig, trans: d.trans,
-      pending: false, error: false, tgt: 'ko', dirLabel: 'EN → KO', demo: true
+      pending: false, error: false, tgt: d.tgt || 'ko', dirLabel: d.dirLabel || 'EN → KO', demo: true
     };
     addHistoryItem(item);
     setHero(item);
     pushContext(d.orig, d.trans, true);
-    if(settings.ttsOn) speakText(d.trans, 'ko-KR');
+    if(settings.ttsOn) speakText(d.trans, ttsLangFor(item.tgt));
   }
   function stopDemo(keepFinal){
     if(!demoRunning && !demoTimers.length) return;
     demoRunning = false;
     demoTimers.forEach(function(t){ clearTimeout(t); });
     demoTimers = [];
+    demoItems = [];
     stopTts();
     setButtons(); updateStatus();
     resetLive();
@@ -2659,6 +2824,8 @@
     keyInput.type = 'password';
     keyInput.placeholder = apiKey ? '저장됨 ✓ (바꾸려면 새 키 붙여넣기)' : 'AIza… 붙여넣기';
     dirBtn.textContent = DIR_LABEL[settings.dir];
+    if(pairBtn) pairBtn.textContent = PAIR_LABEL[currentPair()] || PAIR_LABEL.en;
+    syncLangModeUI();
     updateTtsChip();
   }
   function openDrawer(){
@@ -2674,6 +2841,21 @@
   /* ════════════════ 이벤트 연결 ════════════════ */
   function bindEvents(){
     dirBtn.addEventListener('click', function(){ unlockTts(); cycleDir(); });
+    if(pairBtn) pairBtn.addEventListener('click', function(){ unlockTts(); cyclePair(); });
+    if(langModeRow && langModeRow.children){
+      for(var lm = 0; lm < langModeRow.children.length; lm++){
+        (function(btn){
+          if(!btn || !btn.addEventListener) return;
+          btn.addEventListener('click', function(){
+            unlockTts();
+            var p = (btn.dataset && btn.dataset.dir) ? btn.dataset.dir : '';
+            if(p === 'ja') applyDir(dirByPair.ja || 'ja-ko', '🇯🇵 일본어 ↔ 한국어 모드 — 방향 버튼으로 JA → KO ↔ KO → JA');
+            else if(p === 'auto') applyDir('auto', '🌐 자동 모드 — 듣는 말이 한국어·영어·일본어 어느 쪽이든 알아서 통역해요');
+            else if(p === 'en') applyDir(dirByPair.en || 'en-ko', '🇺🇸 영어 ↔ 한국어 모드 — 방향 버튼으로 EN → KO ↔ KO → EN');
+          });
+        })(langModeRow.children[lm]);
+      }
+    }
     setBtn.addEventListener('click', function(){ unlockTts(); openDrawer(); });
     setClose.addEventListener('click', closeDrawer);
     backdrop.addEventListener('click', closeDrawer);
@@ -2768,11 +2950,17 @@
       settings.enVoice = enVoiceSel.value;
       saveSettings();
     });
+    if(jaVoiceSel) jaVoiceSel.addEventListener('change', function(){
+      settings.jaVoice = jaVoiceSel.value;
+      saveSettings();
+    });
     voiceTestBtn.addEventListener('click', function(){
       unlockTts();
       stopTts();
       if(settings.dir === 'ko-en'){
         speakText('Hi! This is how your interpreter sounds now. Pretty smooth, right?', 'en-US');
+      } else if(settings.dir === 'ko-ja'){
+        speakText('すみません、お会計をお願いします。とても美味しかったです！', 'ja-JP');
       } else {
         speakText('안녕하세요! 지금 선택하신 목소리예요. 속도와 톤이 듣기 편하신가요?', 'ko-KR');
       }
@@ -2857,7 +3045,17 @@
         downsampleTo16k: downsampleTo16k,
         floatToInt16: floatToInt16,
         buildLiveSetup: buildLiveSetup,
-        liveTargetLang: liveTargetLang
+        liveTargetLang: liveTargetLang,
+        normLang: normLang,
+        detectSrc: detectSrc,
+        dirShortLabel: dirShortLabel,
+        ttsLangFor: ttsLangFor,
+        voiceLangMatch: voiceLangMatch,
+        buildTextPrompt: buildTextPrompt,
+        buildAudioDirRule: buildAudioDirRule,
+        resolveDirection: resolveDirection,
+        currentPair: currentPair,
+        currentDemoSet: currentDemoSet
       };
     }catch(e){}
 
