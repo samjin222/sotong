@@ -1,0 +1,26 @@
+{
+  "name": "소통 — 문맥 통역기",
+  "short_name": "소통",
+  "description": "말이 멈추는 틈에 끊어 듣고, 직전 문맥까지 살려 자연스럽게 통역하는 실시간 문맥 통역기",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1327",
+  "theme_color": "#0b1327",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
