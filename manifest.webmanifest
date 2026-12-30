@@ -1,7 +1,7 @@
 {
-  "name": "방울 결정소",
-  "short_name": "결정소",
-  "description": "로또 번호 추출기 · 상평통보 YES or NO · 방울 돌림판 · 동자 포춘쿠키 · 사다리 타기 · 더치페이",
+  "name": "소통 — 문맥 통역기",
+  "short_name": "소통",
+  "description": "말이 멈추는 틈에 끊어 듣고, 직전 문맥까지 살려 자연스럽게 통역하는 실시간 문맥 통역기",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
