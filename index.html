@@ -216,7 +216,15 @@
   .t-meta{display:flex;gap:8px;align-items:center;font-size:10.5px;color:var(--dim);font-weight:700;letter-spacing:.02em;margin-bottom:2px}
   .t-meta .t-badge{font-size:9.5px;padding:0 6px;border-radius:999px;border:1px solid rgba(245,196,81,.45);color:var(--gold-l);background:rgba(245,196,81,.1)}
   .t-meta .t-badge.live{border-color:rgba(45,212,191,.5);color:var(--teal-l);background:rgba(45,212,191,.12)}
-  .t-orig{font-size:13px;color:var(--muted);line-height:1.45}
+  .t-orig-row{display:flex;align-items:flex-start;gap:5px}
+  .t-orig{flex:1;min-width:0;font-size:13px;color:var(--muted);line-height:1.45}
+  .t-orig-play{
+    flex:none;width:24px;height:22px;border-radius:7px;margin-top:0;
+    border:1px solid rgba(148,180,255,.26);background:rgba(148,180,255,.08);color:#b9cae8;
+    font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+    transition:transform .08s;
+  }
+  .t-orig-play:active{transform:scale(.86)}
   .t-trans{font-size:16.5px;font-weight:700;color:var(--ink);line-height:1.45;margin-top:3px}
   .t-trans.pending{color:var(--gold);opacity:.85;animation:blink 1.1s ease-in-out infinite;font-size:14.5px}
   .t-trans.err{color:var(--red-l);font-weight:600;font-size:13.5px}
@@ -968,16 +976,28 @@
     if(item.demo){ var b = document.createElement('span'); b.className = 't-badge'; b.textContent = '데모'; meta.appendChild(b); }
     if(item.live){ var lb = document.createElement('span'); lb.className = 't-badge live'; lb.textContent = 'Live'; meta.appendChild(lb); }
 
+    var origRow = document.createElement('div');
+    origRow.className = 't-orig-row';
     var orig = document.createElement('div');
     orig.className = 't-orig';
     orig.textContent = item.orig;
+    var origPlay = document.createElement('button');
+    origPlay.className = 't-orig-play';
+    origPlay.type = 'button';
+    origPlay.setAttribute('aria-label', '원문 듣기');
+    origPlay.title = '원문 언어로 듣기';
+    origPlay.textContent = '🔈';
+    origPlay.addEventListener('click', function(){
+      if(item.orig) speakText(item.orig, ttsLangFor(item.src || detectSrc(item.orig)));
+    });
+    origRow.appendChild(orig); origRow.appendChild(origPlay);
 
     var trans = document.createElement('div');
     trans.className = 't-trans';
     applyTransClass(trans, item);
     trans.textContent = item.trans;
 
-    body.appendChild(meta); body.appendChild(orig); body.appendChild(trans);
+    body.appendChild(meta); body.appendChild(origRow); body.appendChild(trans);
 
     var actions = document.createElement('div');
     actions.className = 't-actions';
