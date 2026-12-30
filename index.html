@@ -1143,7 +1143,8 @@
     if(!koVoiceSel || !enVoiceSel) return;
     function fill(sel, prefix, saved){
       var list = voices.filter(function(v){
-        return (v.lang || '').toLowerCase().replace('_', '-').indexOf(prefix) === 0;
+        var l = (v.lang || '').toLowerCase().replace('_', '-');
+        return l === prefix || l.indexOf(prefix + '-') === 0;
       });
       var prev = saved || '';
       sel.innerHTML = '';
@@ -1169,7 +1170,8 @@
       if(!voices.length) loadVoices();
       var prefix = lang.slice(0, 2).toLowerCase();
       var list = voices.filter(function(v){
-        return (v.lang || '').toLowerCase().replace('_', '-').indexOf(prefix) === 0;
+        var l = (v.lang || '').toLowerCase().replace('_', '-');
+        return l === prefix || l.indexOf(prefix + '-') === 0;
       });
       if(!list.length) return null;
       var wanted = prefix === 'ko' ? settings.koVoice : settings.enVoice;
