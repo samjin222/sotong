@@ -435,7 +435,7 @@
       <button id="demoBtn" class="mini-btn" type="button">▶ 데모</button>
       <button id="ttsChip" class="mini-btn" type="button">🔇 음성 OFF</button>
       <button id="copyBtn" class="mini-btn" type="button">📋 복사</button>
-      <button id="clearBtn" class="mini-btn" type="button">🧹 지우기</button>
+      <button id="clearBtn" class="mini-btn" type="button">🗑️ 비우기</button>
     </div>
 
     <section id="transcript" class="transcript is-empty" aria-label="대화 기록">
@@ -1065,18 +1065,41 @@
   function scrollBottom(){
     try{ transcript.scrollTop = transcript.scrollHeight + 400; }catch(e){}
   }
+  var clearArmTimer = 0;
   function clearHistory(){
-    if(!history.length && !contextBasket.length){ toast('지울 기록이 없어요'); return; }
-    if(!window.confirm('대화 기록과 문맥 바구니를 모두 지울까요?')) return;
+    if(!history.length && !contextBasket.length && !itemEls.size){
+      resetHeroIdle();
+      toast('지울 기록이 없어요');
+      return;
+    }
+    if(!clearArmTimer){
+      clearBtn.classList.add('demo-stop');
+      clearBtn.textContent = '⚠️ 확인?';
+      toast('한 번 더 누르면 메모장을 싹 비워요');
+      clearArmTimer = setTimeout(function(){
+        clearArmTimer = 0;
+        clearBtn.classList.remove('demo-stop');
+        clearBtn.textContent = '🗑️ 비우기';
+      }, 2800);
+      return;
+    }
+    clearTimeout(clearArmTimer);
+    clearArmTimer = 0;
+    clearBtn.classList.remove('demo-stop');
+    clearBtn.textContent = '🗑️ 비우기';
     history = [];
     contextBasket = [];
+    audioJobQueue = [];
+    jobQueue = [];
+    lastLang = '';
+    stopTts();
     itemEls.clear();
     tList.innerHTML = '';
     resetHeroIdle();
     try{ localStorage.removeItem(LS_HIST); }catch(e){}
     renderCtxMeter();
     updateEmpty();
-    toast('기록을 지웠어요');
+    toast('🗑️ 메모장과 문맥을 모두 비웠어요!');
   }
   function copyHistory(){
     var rows = history.filter(function(it){ return !it.pending && !it.error; });

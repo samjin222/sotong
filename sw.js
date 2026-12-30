@@ -1,5 +1,5 @@
-/* 소통 — 문맥 통역기 서비스워커 (cache: sotong-v14) */
-const CACHE = 'sotong-v14';
+/* 소통 — 문맥 통역기 서비스워커 (cache: sotong-v15) */
+const CACHE = 'sotong-v15';
 const ASSETS = [
   './',
   './index.html',
