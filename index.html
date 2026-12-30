@@ -1331,30 +1331,49 @@
     recObj.onstop = function(){
       var dur = performance.now() - startedAt;
       var spoke = localHasSpeech || (recObj._spoke === true);
-      if(recObj._discard) return;
-      var blob = new Blob(chunks, { type: actualMime });
-      if(recObj._forceSend || spoke || (blob.size > 1800 && dur > 500)){
+      var shouldStopMeter = !!recObj._stopMeterAfter;
+      var discard = !!recObj._discard;
+      var blob = discard ? null : new Blob(chunks, { type: actualMime });
+      if(shouldStopMeter && !micListening && !callActive){
+        stopMeter();
+      }
+      if(discard) return;
+      if(recObj._forceSend || spoke || (blob && blob.size > 1200 && dur > 350)){
         enqueueAudioBlob(blob, actualMime, dur);
       }
     };
     try{
-      recObj.start();
+      recObj.start(250);
     }catch(err){
       showRecovery('녹음 시작 실패: ' + ((err && err.message) || err));
       return false;
     }
     return true;
   }
-  function finishMediaChunk(forceSend, discard){
+  function finishMediaChunk(forceSend, discard, stopMeterAfter){
     var r = mediaRec;
     mediaRec = null;
-    if(!r) return;
+    if(!r){
+      if(stopMeterAfter && !micListening && !callActive) stopMeter();
+      return;
+    }
     r._spoke = chunkHasSpeech;
     r._forceSend = !!forceSend;
     r._discard = !!discard;
+    r._stopMeterAfter = !!stopMeterAfter;
     try{
-      if(r.state && r.state !== 'inactive') r.stop();
-    }catch(e){}
+      if(r.state && r.state !== 'inactive'){
+        try{ if(r.requestData) r.requestData(); }catch(e0){}
+        r.stop();
+        if(stopMeterAfter){
+          setTimeout(function(){ if(!micListening && !callActive && micStream) stopMeter(); }, 800);
+        }
+      } else if(stopMeterAfter && !micListening && !callActive){
+        stopMeter();
+      }
+    }catch(e){
+      if(stopMeterAfter && !micListening && !callActive) stopMeter();
+    }
   }
   function updateLiveBanner(rms){
     if(!(micListening || callActive)) return;
@@ -1691,15 +1710,13 @@
     if(!micListening) return;
     micListening = false;
     recMode = null;
-    finishMediaChunk(true, false);
-    stopMeter();
+    finishMediaChunk(true, false, true);
     setButtons(); updateStatus();
   }
   function stopMicHard(){
     micListening = false;
     recMode = null;
-    finishMediaChunk(false, true);
-    stopMeter();
+    finishMediaChunk(false, true, true);
     setButtons(); updateStatus(); resetLive();
   }
 
@@ -1729,8 +1746,7 @@
     if(!callActive) return;
     callActive = false;
     recMode = null;
-    finishMediaChunk(chunkHasSpeech, !chunkHasSpeech);
-    stopMeter();
+    finishMediaChunk(chunkHasSpeech, !chunkHasSpeech, true);
     setButtons(); updateStatus();
   }
   function flushAndSwitchLang(){
