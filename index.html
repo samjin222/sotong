@@ -2086,8 +2086,16 @@
     var msg = null;
     try{ msg = JSON.parse(String(raw)); }catch(e){ return; }
     if(!msg) return;
+    if(msg.error){
+      clearTimeout(liveSetupTimer); liveSetupTimer = null;
+      liveErrSeen = true;
+      showLiveError('서버 오류: ' + (msg.error.message || JSON.stringify(msg.error)));
+      stopLive(true);
+      return;
+    }
     if(msg.setupComplete !== undefined){
       clearTimeout(liveSetupTimer); liveSetupTimer = null;
+      oFin.textContent = '🟢 연결 완료 · 말씀하세요!';
       liveMarkReady();
       return;
     }
@@ -2123,6 +2131,7 @@
   function startLiveCapture(){
     if(liveCapturing || !liveCtx || !liveMicStream || !liveActive) return;
     try{
+      if(liveCtx.state === 'suspended' && liveCtx.resume){ liveCtx.resume().catch(function(){}); }
       liveCapturing = true;
       liveSourceNode = liveCtx.createMediaStreamSource(liveMicStream);
       var bufSize = 4096;
@@ -2130,11 +2139,25 @@
       liveProcNode = proc;
       liveResampState = { pos: 0, prev: 0 };
       var inRate = liveCtx.sampleRate || 48000;
+      var meterTick = 0;
       proc.onaudioprocess = function(e){
         if(!liveActive || !liveWS || liveWS.readyState !== 1) return;
         var ch = e.inputBuffer.getChannelData(0);
         var f32 = new Float32Array(ch.length);
         f32.set(ch);
+        // 실시간 파형 표시 (PCM 에너지 기반, 마이크 충돌 0)
+        var sum = 0;
+        for(var k = 0; k < f32.length; k += 8){ sum += f32[k] * f32[k]; }
+        var rms = Math.sqrt(sum / Math.max(1, Math.ceil(f32.length / 8)));
+        var lvl = Math.min(1, rms * 8);
+        if((++meterTick % 1) === 0 && typeof paintBars === 'function'){
+          var vals = [];
+          for(var b = 0; b < barEls.length; b++){
+            var center = 1 - Math.abs(b - (barEls.length - 1) / 2) / Math.max(1, barEls.length / 2);
+            vals.push(Math.max(0.06, lvl * (0.45 + 0.55 * center) * (0.75 + 0.5 * Math.random())));
+          }
+          paintBars(vals);
+        }
         var down = downsampleTo16k(f32, inRate, LIVE_IN_RATE, liveResampState);
         if(down.length) pushLivePcm(floatToInt16(down));
       };
@@ -2221,11 +2244,14 @@
         showLiveError('실시간 설정을 보내지 못했어요: ' + ((e5 && e5.message) || e5));
         return;
       }
-      // setupComplete가 늦어도 1.2초 뒤엔 마이크 스트리밍 시작
+      // setupComplete를 실제로 기다림 (조기 전송 방지). 6초 내 응답 없으면 안내
       clearTimeout(liveSetupTimer);
       liveSetupTimer = setTimeout(function(){
-        if(liveActive && liveWS === ws && ws.readyState === 1 && !liveCapturing){ liveMarkReady(); }
-      }, 1200);
+        if(liveActive && liveWS === ws && !liveReady){
+          showLiveError('Gemini 4 Live 응답이 없어요. API 키 권한이나 인터넷을 확인하고 다시 눌러 주세요.');
+          stopLive(true);
+        }
+      }, 6000);
     };
     ws.onmessage = function(ev){
       if(liveWS !== ws) return;
