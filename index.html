@@ -679,7 +679,7 @@
   var LS_KEY = 'sotong_gemini_key';
   var LS_SET = 'sotong_settings_v1';
   var LS_HIST = 'sotong_history_v1';
-  var DEFAULTS = { model: 'gemini-3.5-flash-lite', pauseMs: 1000, maxChunkMs: 10000, ctxN: 3, ttsOn: false, rate: 1.05, pitch: 1.0, koVoice: '', enVoice: '', jaVoice: '', dir: 'en-ko', engine: 'standard', ttsEngine: 'browser', ttsModel: 'gemini-3.8-flash-lite-tts', ttsVoice: 'Kore' };
+  var DEFAULTS = { model: 'gemini-helium', pauseMs: 1000, maxChunkMs: 10000, ctxN: 3, ttsOn: false, rate: 1.05, pitch: 1.0, koVoice: '', enVoice: '', jaVoice: '', dir: 'en-ko', engine: 'standard', liveVoice: 'clone', ttsEngine: 'browser', ttsModel: 'gemini-3.8-flash-lite-tts', ttsVoice: 'Kore' };
   var DIRS = ['en-ko', 'ko-en', 'ja-ko', 'ko-ja', 'auto'];
   var DIR_LABEL = { 'en-ko': 'EN → KO', 'ko-en': 'KO → EN', 'ja-ko': 'JA → KO', 'ko-ja': 'KO → JA', 'auto': '자동 ↻' };
   var PAIR_LABEL = { en: '🇺🇸 EN', ja: '🇯🇵 JA', auto: '🌐 자동' };
@@ -2790,6 +2790,18 @@
     jobQueue = [];
     stopTts();
     finishMediaChunk(false, true, true);
+    origLine.classList.remove('live');
+    oInt.textContent = '';
+    if(history.length){
+      var lastItem = history[history.length - 1];
+      oFin.textContent = lastItem.orig || '—';
+      transLine.textContent = lastItem.trans || '통화가 종료됐어요';
+      transLine.className = 'trans-line';
+    } else {
+      oFin.textContent = '—';
+      transLine.textContent = '통화가 종료됐어요';
+      transLine.className = 'trans-line pending';
+    }
     setButtons(); updateStatus();
   }
   function skipAndReset(){
