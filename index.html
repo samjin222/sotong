@@ -528,6 +528,20 @@
       </select>
     </div>
     <p class="note"><b>표준</b>: 말이 멈출 때마다 끊어 아래 모델로 문맥을 살려 번역해요.<br><b>실시간 동시통역</b>: <i>gemini-4-live-translate</i>(정식판)가 에코 방지 + 화자 억양 복제로 2초 이내 바로 음성 통역해요(🎙️/📞 버튼으로 시작).</p>
+    <div id="liveVoiceBox" style="margin-top:10px" hidden>
+      <div class="set-row">
+        <span class="set-title" style="font-size:13.5px">🎙️ Live 출력 음성</span>
+        <select id="liveVoiceSel" aria-label="Live 출력 음성 선택" style="max-width:58%">
+          <option value="clone">화자 억양 자동 복제 (기본)</option>
+          <option value="Kore">Kore (차분한 여성)</option>
+          <option value="Aoede">Aoede (부드러운 여성)</option>
+          <option value="Leda">Leda (또렷한 여성)</option>
+          <option value="Fenrir">Fenrir (묵직한 남성)</option>
+          <option value="Puck">Puck (경쾌한 남성)</option>
+          <option value="Umbriel">Umbriel (낮은 남성)</option>
+        </select>
+      </div>
+    </div>
   </div>
 
   <div class="set-block">
@@ -739,7 +753,7 @@
   var ttsChk = $('ttsChk'), rateRange = $('rateRange'), rateVal = $('rateVal');
   var pitchRange = $('pitchRange'), pitchVal = $('pitchVal');
   var koVoiceSel = $('koVoiceSel'), enVoiceSel = $('enVoiceSel'), jaVoiceSel = $('jaVoiceSel'), voiceTestBtn = $('voiceTestBtn');
-  var engineSel = $('engineSel'), ttsEngineSel = $('ttsEngineSel'), ttsModelSel = $('ttsModelSel'), ttsVoiceSel = $('ttsVoiceSel'), aiTtsBox = $('aiTtsBox');
+  var engineSel = $('engineSel'), liveVoiceBox = $('liveVoiceBox'), liveVoiceSel = $('liveVoiceSel'), ttsEngineSel = $('ttsEngineSel'), ttsModelSel = $('ttsModelSel'), ttsVoiceSel = $('ttsVoiceSel'), aiTtsBox = $('aiTtsBox');
   var liveBadge = $('liveBadge');
   var demoRun = $('demoRun'), installBtn = $('installBtn'), installNote = $('installNote'), langModeRow = $('langModeRow');
   var toastEl = $('toast');
@@ -826,6 +840,7 @@
     if(DIRS.indexOf(settings.dir) === -1) settings.dir = DEFAULTS.dir;
     if(MODELS.indexOf(settings.model) === -1) settings.model = DEFAULTS.model;
     if(ENGINES.indexOf(settings.engine) === -1) settings.engine = DEFAULTS.engine;
+    if(!settings.liveVoice || (settings.liveVoice !== 'clone' && AI_VOICES.indexOf(settings.liveVoice) === -1)) settings.liveVoice = 'clone';
     if(settings.ttsEngine !== 'ai') settings.ttsEngine = 'browser';
     if(TTS_MODELS.indexOf(settings.ttsModel) === -1) settings.ttsModel = DEFAULTS.ttsModel;
     if(AI_VOICES.indexOf(settings.ttsVoice) === -1) settings.ttsVoice = DEFAULTS.ttsVoice;
@@ -1933,16 +1948,20 @@
     return 'ko';   // en-ko · ja-ko · auto
   }
   function buildLiveSetup(){
+    var gen = {
+      responseModalities: ['AUDIO'],
+      translationConfig: {
+        targetLanguageCode: liveTargetLang(),
+        echoTargetLanguage: false
+      }
+    };
+    if(settings.liveVoice && settings.liveVoice !== 'clone'){
+      gen.speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName: settings.liveVoice } } };
+    }
     return {
       setup: {
         model: 'models/' + LIVE_MODEL,
-        generationConfig: {
-          responseModalities: ['AUDIO'],
-          translationConfig: {
-            targetLanguageCode: liveTargetLang(),
-            echoTargetLanguage: false
-          }
-        },
+        generationConfig: gen,
         inputAudioTranscription: {},
         outputAudioTranscription: {}
       }
@@ -2885,6 +2904,8 @@
   function syncSettingsUI(){
     modelSel.value = settings.model;
     engineSel.value = settings.engine;
+    if(liveVoiceSel) liveVoiceSel.value = settings.liveVoice || 'clone';
+    if(liveVoiceBox) liveVoiceBox.hidden = settings.engine !== 'live';
     ttsEngineSel.value = settings.ttsEngine;
     ttsModelSel.value = settings.ttsModel;
     ttsVoiceSel.value = settings.ttsVoice;
@@ -2972,8 +2993,15 @@
       if(liveActive) stopLive(true);
       settings.engine = (ENGINES.indexOf(engineSel.value) !== -1) ? engineSel.value : 'standard';
       saveSettings();
+      syncSettingsUI();
       setButtons(); updateStatus();
       toast(settings.engine === 'live' ? '실시간 동시통역(Live Translate) 엔진 — 🎙️/📞 로 시작해 보세요 ⚡' : '표준 문맥 통역 엔진 — 끊어 듣고 문맥으로 번역해요', 3200);
+    });
+    if(liveVoiceSel) liveVoiceSel.addEventListener('change', function(){
+      if(liveActive) stopLive(true);
+      settings.liveVoice = liveVoiceSel.value || 'clone';
+      saveSettings();
+      toast(settings.liveVoice === 'clone' ? '화자 억양 자동 복제 모드예요' : ('Live 고정 음성: ' + settings.liveVoice + ' 적용!'));
     });
     ttsEngineSel.addEventListener('change', function(){
       settings.ttsEngine = (ttsEngineSel.value === 'ai') ? 'ai' : 'browser';
