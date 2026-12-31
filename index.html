@@ -524,10 +524,10 @@
       <span class="set-title">🌐 통역 엔진</span>
       <select id="engineSel" aria-label="통역 엔진 선택" style="max-width:60%">
         <option value="standard">표준 문맥 통역 (추천)</option>
-        <option value="live">실시간 동시통역 (Live)</option>
+        <option value="live">실시간 동시통역 (Gemini 4 Live · 추천)</option>
       </select>
     </div>
-    <p class="note"><b>표준</b>: 말이 멈출 때마다 끊어 아래 모델로 문맥을 살려 번역해요(기본).<br><b>실시간 동시통역</b>: 말하는 동안 <i>gemini-3.5-live-translate-preview</i>가 바로 음성으로 통역해요(베타 · 🎙️/📞 버튼으로 시작).</p>
+    <p class="note"><b>표준</b>: 말이 멈출 때마다 끊어 아래 모델로 문맥을 살려 번역해요.<br><b>실시간 동시통역</b>: <i>gemini-4-live-translate</i>(정식판)가 에코 방지 + 화자 억양 복제로 2초 이내 바로 음성 통역해요(🎙️/📞 버튼으로 시작).</p>
   </div>
 
   <div class="set-block">
@@ -671,7 +671,7 @@
   var PAIR_LABEL = { en: '🇺🇸 EN', ja: '🇯🇵 JA', auto: '🌐 자동' };
   var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-helium'];
   var ENGINES = ['standard', 'live'];
-  var LIVE_MODEL = 'gemini-3.5-live-translate-preview';
+  var LIVE_MODEL = 'gemini-4-live-translate';
   var LIVE_WS_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
   var TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview'];
   var AI_VOICES = ['Kore', 'Aoede', 'Leda', 'Fenrir', 'Puck', 'Umbriel'];
