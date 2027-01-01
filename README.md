@@ -1,4 +1,4 @@
-# 소통 — 문맥 통역기 (PWA) · v24 (관리자·지인 등급 분리)
+# 소통 — 문맥 통역기 (PWA) · v27 (📝 메모장 + 📍 위치 이름 + 권한 안내)
 
 말이 멈추는 틈에 끊어 듣고(VAD), 직전 문맥을 기억해 자연스럽게 번역해 큰 자막 + 음성으로 읽어 주는 실시간 문맥 통역 앱입니다.
 v22에서 **Vercel 서버 함수(`/api/translate`) 프록시**를 더해, 지인들은 **짧은 초대 코드만 넣으면** 자기 Gemini API 키 없이 바로 진짜 통역을 써 볼 수 있어요. 내 Gemini API 키는 서버(Vercel 환경변수)에만 있고 브라우저로 절대 나가지 않습니다.
@@ -12,7 +12,7 @@ v24에서는 **관리자 코드(ADMIN_CODE)**와 **지인 초대 코드(BETA_COD
 | `api/translate.js` | **Vercel 서버 함수** — 초대 코드 확인 후 Gemini로 번역 요청을 대신 보냄 (키는 서버에만) |
 | `api/check-code.js` | **Vercel 서버 함수** — 초대·관리자 코드 확인 (`POST { inviteCode }` → `{ ok, tier: 'admin'\|'guest', remaining, limit }`) |
 | `manifest.webmanifest` | PWA 설치 정보 (이름 소통, standalone, 세로 고정) |
-| `sw.js` | 서비스워커 (cache `sotong-v24`, HTML 네트워크 우선 / 아이콘 캐시 우선 / `/api/`·`/_vercel/`·외부 Gemini 호출은 가로채지 않음) |
+| `sw.js` | 서비스워커 (cache `sotong-v27`, HTML 네트워크 우선 / 아이콘 캐시 우선 / `/api/`·`/_vercel/`·외부 Gemini 호출은 가로채지 않음) |
 | `vercel.json` | `sw.js` no-cache, `manifest.webmanifest` Content-Type, `/api/*` no-store, 함수 실행시간(maxDuration) |
 | `icon-192.png`, `icon-512.png` | 앱 아이콘 (any maskable) |
 | `apple-touch-icon.png` | iPhone 홈 화면 아이콘 (180) |
@@ -90,6 +90,27 @@ v24에서는 **관리자 코드(ADMIN_CODE)**와 **지인 초대 코드(BETA_COD
 | AI 목소리 | `Kore` | Kore·Aoede·Leda·Fenrir·Puck·Umbriel |
 | 말하기 속도 | 1.05x | 0.8 ~ 1.35x |
 | 음높이 (톤) | 1.00 | 0.75 ~ 1.35 (기기 음성에만) |
+
+## v27에서 새로 들어온 것 (위치 권한 안내 한 줄)
+
+- 위치 권한을 물어보기 **직전에** 앱 토스트로 `📍 메모에 장소를 붙이려고 위치를 한 번 확인해요 — 다른 데는 쓰지 않아요`를 잠깐 띄워요. (브라우저 권한 창 문구는 바꿀 수 없어서 그 앞에 우리 앱의 한 줄을 먼저 보여 줘요.)
+- `navigator.permissions.query({name:'geolocation'})`로 권한 상태를 먼저 확인: 이미 `granted`면 문구 없이 조용히 붙이고, `denied`면 아예 시도하지 않아요.
+- 서비스워커 캐시 이름 `sotong-v27`.
+
+## v26에서 새로 들어온 것 (📍 메모 제목에 장소 이름)
+
+- 메모를 넘기면 그 순간의 위치를 받아 **Nominatim(OpenStreetMap) 역지오코딩**으로 장소 이름을 붙여요. 제목이 `📍 오사카시 주오구 · 2027-01-02 (토) · 03:32` 처럼 나와요.
+- 위치는 **넘기기 버튼을 누를 때 한 번** 브라우저 권한을 물어요. 위치 권한 거부·GPS 미수신이면 **3초 안에 그냥 넘어가고** 시간만 있는 제목 그대로 남아요(앱은 전혀 기다리지 않아요 — 메모는 누르는 즉시 저장).
+- 좌표(`lat`·`lng`)도 메모에 같이 저장돼요. 위치 이름은 `address.city`/`town`/`county`/`state` + `city_district`/`borough`/`suburb`/`ward`/`county` 순으로 짧게 고르고, 없으면 `display_name` 앞 두 토막을 씁니다.
+- 서비스워커 캐시 이름 `sotong-v26`.
+
+## v25에서 새로 들어온 것 (📝 메모장)
+
+- 대화 기록 옆에 **`📝 메모장`** 버튼 추가. 누르면 메모장 시트가 열리고, 시트 위 **`📥 지금 대화 메모장으로 넘기기`**를 누르면 지금까지의 원문·번역을 정리해 **폰(localStorage `sotong_memos_v1`)**에 저장해요. 앱을 꺼도 남아 있어요.
+- 저장되는 메모 하나는 `{ id, at, title: '2027-01-02 (토) · 03:32', items: [{ t, orig, trans, dirLabel, demo, live }] }` (최대 40개 메모 · 메모당 200문장).
+- 보기 좋게 구분: 메모 카드에 날짜·시간 제목과 `N문장` 표시, 펼치면 문장마다 **번호 배지 + 점선 구분선**, `원문`/`번역` 라벨, 방향·시간 메타를 붙여 짧은 대화도 또렷하게 구분돼요.
+- 메모별 **📋 복사**(번호·구분선이 들어간 텍스트) · **🗑 삭제**(한 번 더 눌러 확인).
+- 서비스워커 캐시 이름 `sotong-v25`.
 
 ## v24에서 새로 들어온 것 (관리자·지인 등급 분리)
 

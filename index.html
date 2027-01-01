@@ -384,6 +384,28 @@
   .switch input:checked + i{background:linear-gradient(135deg,#6ee9dc,#14b8a6)}
   .switch input:checked + i::after{transform:translateX(20px)}
 
+  /* ───── 📝 메모장 ───── */
+  .memo-empty{margin:14px 0 4px;padding:18px 14px;border:1px dashed var(--line);border-radius:16px;text-align:center;color:var(--muted);font-size:13px;line-height:1.6;white-space:pre-line}
+  .memo-card{border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.032);margin-bottom:11px;overflow:hidden}
+  .memo-card-head{display:flex;align-items:center;gap:10px;padding:12px 13px;cursor:pointer}
+  .memo-card-title{flex:1;min-width:0}
+  .memo-card-title b{display:block;font-size:14px;font-weight:800;color:#eaf1ff}
+  .memo-card-title span{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+  .memo-card-tools{display:flex;gap:5px;flex:none}
+  .memo-tool{border:1px solid var(--line);background:rgba(148,180,255,.08);color:#cdd8f0;border-radius:10px;font-size:12px;font-weight:800;padding:6px 8px;cursor:pointer}
+  .memo-tool:active{transform:scale(.95)}
+  .memo-tool.danger{color:var(--red-l);border-color:rgba(255,93,108,.4)}
+  .memo-items{border-top:1px solid var(--line);padding:2px 13px 8px}
+  .memo-item{display:flex;gap:10px;padding:12px 0;border-top:1px dashed rgba(148,180,255,.22)}
+  .memo-item:first-child{border-top:none}
+  .memo-num{flex:none;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#032e29;background:linear-gradient(135deg,#8cf3e8,var(--teal));margin-top:2px}
+  .memo-body{flex:1;min-width:0}
+  .memo-meta{font-size:11.5px;font-weight:800;color:var(--gold-l);letter-spacing:.2px;margin-bottom:4px}
+  .memo-orig{font-size:13.5px;color:#c9d6ef;line-height:1.5}
+  .memo-trans{margin-top:3px;font-size:15px;font-weight:700;color:#fff;line-height:1.5}
+  .memo-orig::before{content:"원문  ";font-size:10.5px;font-weight:800;color:var(--dim);letter-spacing:.3px}
+  .memo-trans::before{content:"번역  ";font-size:10.5px;font-weight:800;color:var(--teal-l);letter-spacing:.3px}
+
   /* ───── toast ───── */
   .toast{
     position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));z-index:80;
@@ -462,6 +484,7 @@
       <button id="demoBtn" class="mini-btn" type="button">▶ 데모</button>
       <button id="ttsChip" class="mini-btn" type="button">🔇 음성 OFF</button>
       <button id="copyBtn" class="mini-btn" type="button">📋 복사</button>
+      <button id="memoBtn" class="mini-btn" type="button">📝 메모장</button>
       <button id="clearBtn" class="mini-btn clear-bright" type="button">🗑️ 비우기</button>
     </div>
 
@@ -707,6 +730,21 @@
   </div>
 </aside>
 
+<!-- 📝 메모장 시트 -->
+<div id="memoBackdrop" class="backdrop"></div>
+<aside id="memoDrawer" class="drawer" role="dialog" aria-modal="true" aria-label="메모장">
+  <div class="handle"></div>
+  <div class="d-head">
+    <h2>📝 메모장</h2>
+    <button id="memoClose" class="d-close" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div class="set-block">
+    <button id="memoSaveBtn" class="primary-btn full" type="button" style="margin-top:0">📥 지금 대화 메모장으로 넘기기</button>
+    <p class="note">오늘 나눈 받아쓰기·번역을 <b>이 폰에 저장</b>해 두고 나중에 다시 볼 수 있어요. 앱을 꺼도 남아 있어요.</p>
+  </div>
+  <div id="memoList"></div>
+</aside>
+
 <div id="toast" class="toast" role="status"></div>
 
 <script>
@@ -719,6 +757,7 @@
   var LS_HIST = 'sotong_history_v1';
   var LS_INVITE = 'sotong_invite_code';
   var LS_TIER = 'sotong_invite_tier';
+  var LS_MEMOS = 'sotong_memos_v1';
   var DEFAULTS = { model: 'gemini-helium', pauseMs: 1000, maxChunkMs: 10000, ctxN: 3, ttsOn: false, rate: 1.05, pitch: 1.0, koVoice: '', enVoice: '', jaVoice: '', zhVoice: '', dir: 'en-ko', engine: 'standard', liveVoice: 'clone', ttsEngine: 'browser', ttsModel: 'gemini-3.8-flash-lite-tts', ttsVoice: 'Kore' };
   var DIRS = ['en-ko', 'ko-en', 'ja-ko', 'ko-ja', 'zh-ko', 'ko-zh', 'auto'];
   var DIR_LABEL = { 'en-ko': 'EN → KO', 'ko-en': 'KO → EN', 'ja-ko': 'JA → KO', 'ko-ja': 'KO → JA', 'zh-ko': '繁中 → KO', 'ko-zh': 'KO → 繁中', 'auto': '자동 ↻' };
@@ -793,6 +832,7 @@
   var heroCard = $('heroCard'), heroDir = $('heroDir'), origLine = $('origLine'), oFin = $('oFin'), oInt = $('oInt');
   var transLine = $('transLine'), meter = $('meter'), ctxMeter = $('ctxMeter'), ctxDots = $('ctxDots');
   var skipBtn = $('skipBtn'), demoBtn = $('demoBtn'), ttsChip = $('ttsChip'), copyBtn = $('copyBtn'), clearBtn = $('clearBtn');
+  var memoBtn = $('memoBtn'), memoBackdrop = $('memoBackdrop'), memoDrawer = $('memoDrawer'), memoClose = $('memoClose'), memoSaveBtn = $('memoSaveBtn'), memoList = $('memoList');
   var transcript = $('transcript'), tList = $('tList'), emptyState = $('emptyState'), emptyDemoBtn = $('emptyDemoBtn');
   var textIn = $('textIn'), sendBtn = $('sendBtn');
   var micBtn = $('micBtn'), micSub = $('micSub'), callBtn = $('callBtn'), callMain = $('callMain'), callSub = $('callSub');
@@ -817,6 +857,8 @@
   var inviteTier = 'guest';
   var settings = Object.assign({}, DEFAULTS);
   var history = [];
+  var memos = [];
+  var memoExpanded = '';
   var contextBasket = [];
   var itemEls = new Map();
   var lastCommittedOrig = '';
@@ -904,6 +946,12 @@
     try{ apiKey = localStorage.getItem(LS_KEY) || ''; }catch(e){ apiKey = ''; }
     try{ inviteCode = String(localStorage.getItem(LS_INVITE) || '').trim(); }catch(e){ inviteCode = ''; }
     try{ inviteTier = (localStorage.getItem(LS_TIER) === 'admin') ? 'admin' : 'guest'; }catch(e){ inviteTier = 'guest'; }
+    try{
+      var memoArr = JSON.parse(localStorage.getItem(LS_MEMOS) || '[]');
+      if(Array.isArray(memoArr)){
+        memos = memoArr.filter(function(m){ return m && typeof m === 'object' && Array.isArray(m.items) && m.items.length; }).slice(0, 40);
+      }
+    }catch(e){ memos = []; }
     try{
       var raw = localStorage.getItem(LS_SET);
       var s = raw ? JSON.parse(raw) : {};
@@ -1240,6 +1288,230 @@
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(function(){ toast('대화 기록을 복사했어요'); }, fallback);
     } else { fallback(); }
+  }
+
+  /* ════════════════ 📝 메모장 (오늘 대화를 폰에 저장) ════════════════ */
+  var MEMO_MAX = 40, MEMO_MAX_ITEMS = 200;
+  var WEEKDAY_KO = ['일','월','화','수','목','금','토'];
+  function saveMemos(){
+    try{ localStorage.setItem(LS_MEMOS, JSON.stringify(memos)); }catch(e){}
+  }
+  function fmtDateLabel(ts){
+    var d = new Date(ts);
+    var p = function(n){ return n < 10 ? '0' + n : '' + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' (' + WEEKDAY_KO[d.getDay()] + ')';
+  }
+  function fmtClock(ts){
+    var d = new Date(ts);
+    var p = function(n){ return n < 10 ? '0' + n : '' + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function memoRowsFromHistory(){
+    return history.filter(function(it){ return it && !it.pending && !it.error && typeof it.orig === 'string' && it.orig && typeof it.trans === 'string' && it.trans; })
+      .slice(-MEMO_MAX_ITEMS)
+      .map(function(it){ return { t: Number(it.t) || Date.now(), orig: it.orig, trans: it.trans, dirLabel: it.dirLabel || '', demo: !!it.demo, live: !!it.live }; });
+  }
+  function memoTitle(memo){
+    return (memo.place ? ('📍 ' + memo.place + ' · ') : '') + (memo.title || fmtDateLabel(memo.at || Date.now()));
+  }
+  function geoAvailable(){
+    return (typeof navigator !== 'undefined') && !!navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function';
+  }
+  function geoPosition(timeoutMs){
+    return new Promise(function(resolve){
+      if(!geoAvailable()){ resolve(null); return; }
+      var done = false;
+      var fin = function(v){ if(done) return; done = true; resolve(v); };
+      var t = setTimeout(function(){ fin(null); }, (timeoutMs || 3000) + 400);
+      try{
+        navigator.geolocation.getCurrentPosition(function(pos){
+          clearTimeout(t);
+          fin({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        }, function(){ clearTimeout(t); fin(null); }, { enableHighAccuracy: false, timeout: timeoutMs || 3000, maximumAge: 300000 });
+      }catch(e){ clearTimeout(t); fin(null); }
+    });
+  }
+  function placeShortFromNominatim(d){
+    if(!d || typeof d !== 'object') return '';
+    var a = (d.address && typeof d.address === 'object') ? d.address : {};
+    var prim = a.city || a.town || a.village || a.municipality || a.county || a.state || '';
+    var sec = a.city_district || a.borough || a.suburb || a.ward || a.county || a.quarter || a.neighbourhood || '';
+    if(!prim && !sec && typeof d.display_name === 'string'){
+      var parts = d.display_name.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+      return parts.slice(0, 2).join(' ');
+    }
+    var out = [];
+    if(prim) out.push(String(prim));
+    if(sec && sec !== prim) out.push(String(sec));
+    return out.join(' ');
+  }
+  function reverseGeocodePlace(lat, lng){
+    var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=ko&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng);
+    return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function(res){
+      if(!res || !res.ok) return null;
+      return res.json();
+    }).then(function(d){ return placeShortFromNominatim(d); }).catch(function(){ return ''; });
+  }
+  function geoPermState(){
+    return new Promise(function(resolve){
+      try{
+        if(navigator.permissions && typeof navigator.permissions.query === 'function'){
+          navigator.permissions.query({ name: 'geolocation' }).then(function(st){
+            resolve((st && st.state) ? st.state : 'prompt');
+          }, function(){ resolve('prompt'); });
+          return;
+        }
+      }catch(e){}
+      resolve('prompt');
+    });
+  }
+  // 메모를 넘긴 순간의 위치를 받아 장소 이름을 제목에 붙인다. 실패하면 조용히 시간만 남는다.
+  function attachPlaceToMemo(memo){
+    if(!memo || !geoAvailable()) return Promise.resolve(memo);
+    return geoPermState().then(function(state){
+      if(state === 'denied') return memo;
+      if(state !== 'granted') toast('📍 메모에 장소를 붙이려고 위치를 한 번 확인해요 — 다른 데는 쓰지 않아요', 3800);
+      return geoPosition(3000).then(function(p){
+        if(!p) return memo;
+        memo.lat = p.lat; memo.lng = p.lng;
+        return reverseGeocodePlace(p.lat, p.lng).then(function(name){
+          if(name){
+            memo.place = name;
+            saveMemos();
+            renderMemoList();
+            toast('📍 ' + name + ' — 메모 제목에 장소를 붙였어요');
+          }
+          return memo;
+        });
+      });
+    }).catch(function(){ return memo; });
+  }
+  function createMemoFromHistory(){
+    var rows = memoRowsFromHistory();
+    if(!rows.length){ toast('넘길 대화가 없어요. 먼저 말해 보세요!'); return null; }
+    var now = Date.now();
+    var memo = { id: 'm' + now.toString(36) + Math.floor(Math.random() * 1000), at: now, title: fmtDateLabel(now) + ' · ' + fmtClock(now), items: rows };
+    memos.unshift(memo);
+    if(memos.length > MEMO_MAX) memos.length = MEMO_MAX;
+    memoExpanded = memo.id;
+    saveMemos();
+    renderMemoList();
+    toast('📝 메모장에 ' + rows.length + '문장을 넘겼어요');
+    attachPlaceToMemo(memo);
+    return memo;
+  }
+  function memoToText(memo){
+    var out = ['📝 소통 메모 · ' + memoTitle(memo), ''];
+    memo.items.forEach(function(it, i){
+      out.push('━━━━━━━━━━━━━━━');
+      out.push((i + 1) + '. ' + fmtClock(it.t) + (it.dirLabel ? ' · ' + it.dirLabel : '') + (it.demo ? ' · 데모' : ''));
+      out.push('원문 · ' + it.orig);
+      out.push('번역 · ' + it.trans);
+      out.push('');
+    });
+    return out.join('\n').trim();
+  }
+  function copyTextPlain(text, okMsg){
+    var fallback = function(){
+      try{
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); ta.remove();
+        toast(okMsg);
+      }catch(e2){ toast('복사가 안 돼요. 길게 눌러 직접 선택해 주세요.'); }
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast(okMsg); }, fallback);
+    } else { fallback(); }
+  }
+  function deleteMemo(id){
+    memos = memos.filter(function(m){ return m.id !== id; });
+    if(memoExpanded === id) memoExpanded = '';
+    saveMemos();
+    renderMemoList();
+    toast('🗑️ 메모를 지웠어요');
+  }
+  function renderMemoList(){
+    if(!memoList) return;
+    memoList.innerHTML = '';
+    if(!memos.length){
+      var emp = document.createElement('div');
+      emp.className = 'memo-empty';
+      emp.textContent = '아직 저장한 메모가 없어요.\n위 버튼을 누르면 지금까지의 대화가 이 폴더에 정리돼요.';
+      memoList.appendChild(emp);
+      return;
+    }
+    memos.forEach(function(memo){
+      var card = document.createElement('div');
+      card.className = 'memo-card';
+      var head = document.createElement('div');
+      head.className = 'memo-card-head';
+      var title = document.createElement('div');
+      title.className = 'memo-card-title';
+      var b = document.createElement('b'); b.textContent = '📝 ' + memoTitle(memo);
+      var sp = document.createElement('span'); sp.textContent = memo.items.length + '문장 · ' + (memoExpanded === memo.id ? '눌러서 접기' : '눌러서 보기');
+      title.appendChild(b); title.appendChild(sp);
+      head.appendChild(title);
+      var tools = document.createElement('div');
+      tools.className = 'memo-card-tools';
+      var copyM = document.createElement('button');
+      copyM.className = 'memo-tool'; copyM.type = 'button'; copyM.textContent = '📋 복사';
+      copyM.addEventListener('click', function(ev){ if(ev) ev.stopPropagation(); copyTextPlain(memoToText(memo), '메모를 복사했어요'); });
+      var del = document.createElement('button');
+      del.className = 'memo-tool danger'; del.type = 'button'; del.textContent = '🗑';
+      del.setAttribute('aria-label', '메모 지우기');
+      var delArm = 0;
+      del.addEventListener('click', function(ev){
+        if(ev) ev.stopPropagation();
+        if(!delArm){
+          del.textContent = '삭제?';
+          delArm = setTimeout(function(){ delArm = 0; del.textContent = '🗑'; }, 2500);
+          return;
+        }
+        clearTimeout(delArm); delArm = 0;
+        deleteMemo(memo.id);
+      });
+      tools.appendChild(copyM); tools.appendChild(del);
+      head.appendChild(tools);
+      head.addEventListener('click', function(){
+        memoExpanded = (memoExpanded === memo.id) ? '' : memo.id;
+        renderMemoList();
+      });
+      card.appendChild(head);
+      if(memoExpanded === memo.id){
+        var items = document.createElement('div');
+        items.className = 'memo-items';
+        memo.items.forEach(function(it, i){
+          var row = document.createElement('div');
+          row.className = 'memo-item';
+          var num = document.createElement('div');
+          num.className = 'memo-num';
+          num.textContent = String(i + 1);
+          var body = document.createElement('div');
+          body.className = 'memo-body';
+          var meta = document.createElement('div');
+          meta.className = 'memo-meta';
+          meta.textContent = fmtClock(it.t) + (it.dirLabel ? ' · ' + it.dirLabel : '') + (it.demo ? ' · 데모' : '');
+          var orig = document.createElement('div'); orig.className = 'memo-orig'; orig.textContent = it.orig;
+          var tr = document.createElement('div'); tr.className = 'memo-trans'; tr.textContent = it.trans;
+          body.appendChild(meta); body.appendChild(orig); body.appendChild(tr);
+          row.appendChild(num); row.appendChild(body);
+          items.appendChild(row);
+        });
+        card.appendChild(items);
+      }
+      memoList.appendChild(card);
+    });
+  }
+  function openMemoDrawer(){
+    renderMemoList();
+    memoBackdrop.classList.add('show');
+    memoDrawer.classList.add('show');
+  }
+  function closeMemoDrawer(){
+    memoBackdrop.classList.remove('show');
+    memoDrawer.classList.remove('show');
   }
 
   /* ════════════════ 방향 ════════════════ */
@@ -3196,7 +3468,11 @@
     setBtn.addEventListener('click', function(){ unlockTts(); openDrawer(); });
     setClose.addEventListener('click', closeDrawer);
     backdrop.addEventListener('click', closeDrawer);
-    document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeDrawer(); });
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ closeDrawer(); closeMemoDrawer(); } });
+    memoBtn.addEventListener('click', openMemoDrawer);
+    memoClose.addEventListener('click', closeMemoDrawer);
+    memoBackdrop.addEventListener('click', closeMemoDrawer);
+    memoSaveBtn.addEventListener('click', function(){ createMemoFromHistory(); });
 
     keyEye.addEventListener('click', function(){
       keyInput.type = (keyInput.type === 'password') ? 'text' : 'password';
@@ -3449,7 +3725,16 @@
         isAdminTier: isAdminTier,
         adminMode: adminMode,
         inviteFromUrl: inviteFromUrl,
-        verifyInvite: verifyInvite
+        verifyInvite: verifyInvite,
+        addHistoryItem: addHistoryItem,
+        memoRowsFromHistory: memoRowsFromHistory,
+        createMemoFromHistory: createMemoFromHistory,
+        memoToText: memoToText,
+        memoTitle: memoTitle,
+        placeShortFromNominatim: placeShortFromNominatim,
+        fmtDateLabel: fmtDateLabel,
+        renderMemoList: renderMemoList,
+        getMemos: function(){ return memos; }
       };
     }catch(e){}
 
