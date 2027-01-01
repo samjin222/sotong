@@ -514,7 +514,7 @@
   </div>
 
   <div class="set-block" id="inviteBlock">
-    <div class="set-title">🎟️ 초대 코드 (지인 테스트)</div>
+    <div class="set-title">🎟️ 초대 코드 (지인·관리자)</div>
     <div class="key-row">
       <input id="inviteInput" type="text" placeholder="초대 코드 입력" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="초대 코드">
     </div>
@@ -524,7 +524,7 @@
     </div>
     <div id="inviteMsg" class="invite-msg" role="status" style="text-align:left"></div>
     <div id="inviteStatus" class="invite-status" hidden></div>
-    <p class="note">초대 코드만 넣으면 <b>내 Gemini API 키 없이</b> 바로 진짜 통역을 써요. (지인 테스트 모드 · 표준 문맥 통역 <b>gemini-helium</b> · 기기 내장 음성)<br>내 API 키도 넣어 두었다면 내 키로 Google에 직접 연결돼요.</p>
+    <p class="note">초대 코드만 넣으면 <b>내 Gemini API 키 없이</b> 바로 진짜 통역을 써요. (지인 테스트 모드 · 표준 문맥 통역 <b>gemini-helium</b> · 기기 내장 음성 · 사람별 하루 한도)<br>관리자 코드를 넣으면 하루 한도 없이 모델을 골라 쓸 수 있어요.<br>내 API 키도 넣어 두었다면 내 키로 Google에 직접 연결돼요.</p>
   </div>
 
   <div class="set-block">
@@ -718,6 +718,7 @@
   var LS_SET = 'sotong_settings_v1';
   var LS_HIST = 'sotong_history_v1';
   var LS_INVITE = 'sotong_invite_code';
+  var LS_TIER = 'sotong_invite_tier';
   var DEFAULTS = { model: 'gemini-helium', pauseMs: 1000, maxChunkMs: 10000, ctxN: 3, ttsOn: false, rate: 1.05, pitch: 1.0, koVoice: '', enVoice: '', jaVoice: '', zhVoice: '', dir: 'en-ko', engine: 'standard', liveVoice: 'clone', ttsEngine: 'browser', ttsModel: 'gemini-3.8-flash-lite-tts', ttsVoice: 'Kore' };
   var DIRS = ['en-ko', 'ko-en', 'ja-ko', 'ko-ja', 'zh-ko', 'ko-zh', 'auto'];
   var DIR_LABEL = { 'en-ko': 'EN → KO', 'ko-en': 'KO → EN', 'ja-ko': 'JA → KO', 'ko-ja': 'KO → JA', 'zh-ko': '繁中 → KO', 'ko-zh': 'KO → 繁中', 'auto': '자동 ↻' };
@@ -813,6 +814,7 @@
   /* ════════════════ 상태 ════════════════ */
   var apiKey = '';
   var inviteCode = '';
+  var inviteTier = 'guest';
   var settings = Object.assign({}, DEFAULTS);
   var history = [];
   var contextBasket = [];
@@ -871,9 +873,12 @@
     toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, ms || 2600);
   }
   // 내 API 키가 있으면 직접 연결, 없고 초대 코드만 있으면 서버 프록시(/api/translate)로 연결한다.
+  // v24: 초대 코드에도 등급이 있다 — 관리자 코드(admin)는 한도 없음·모델 자유, 지인(guest)은 gemini-helium 고정·사람별 한도.
   function useProxy(){ return !apiKey && !!inviteCode; }
+  function isAdminTier(){ return inviteTier === 'admin'; }
+  function adminMode(){ return useProxy() && isAdminTier(); }
   function hasAccess(){ return !!apiKey || !!inviteCode; }
-  function effectiveModel(){ return useProxy() ? 'gemini-helium' : settings.model; }
+  function effectiveModel(){ return useProxy() ? (isAdminTier() ? settings.model : 'gemini-helium') : settings.model; }
   function fallbackToStandard(by){
     toast('지인 테스트 모드는 표준 문맥 통역(gemini-helium)으로 동작해요!', 3600);
     settings.engine = 'standard';
@@ -898,6 +903,7 @@
   function loadState(){
     try{ apiKey = localStorage.getItem(LS_KEY) || ''; }catch(e){ apiKey = ''; }
     try{ inviteCode = String(localStorage.getItem(LS_INVITE) || '').trim(); }catch(e){ inviteCode = ''; }
+    try{ inviteTier = (localStorage.getItem(LS_TIER) === 'admin') ? 'admin' : 'guest'; }catch(e){ inviteTier = 'guest'; }
     try{
       var raw = localStorage.getItem(LS_SET);
       var s = raw ? JSON.parse(raw) : {};
@@ -1383,9 +1389,9 @@
       url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
       opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal };
     } else if(inviteCode){
-      // 지인 테스트 모드: 키 대신 초대 코드만 보낸다. 모델은 gemini-helium 고정.
+      // 지인/관리자 테스트 모드: 키 대신 초대 코드만 보낸다. 지인은 gemini-helium 고정, 관리자는 고른 모델.
       url = '/api/translate';
-      opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inviteCode: inviteCode, mode: mode, model: 'gemini-helium', payload: body }), signal: ctrl.signal };
+      opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inviteCode: inviteCode, mode: mode, model: effectiveModel(), payload: body }), signal: ctrl.signal };
     } else {
       clearTimeout(timer);
       var e0 = new Error('nokey');
@@ -3050,7 +3056,7 @@
     var data = null;
     try{ data = await res.json(); }catch(e2){ data = null; }
     if(res.ok && data && data.ok){
-      return { ok: true, remaining: data.remaining, limit: data.limit, code: code };
+      return { ok: true, tier: (data.tier === 'admin') ? 'admin' : 'guest', remaining: data.remaining, limit: data.limit, code: code };
     }
     if(res.status === 401) return { ok: false, message: '초대 코드가 맞지 않아요. 다시 확인해 주세요.' };
     if(res.status === 404 || res.status === 405) return { ok: false, message: '이 주소에는 초대 코드 확인 서버(/api)가 없어요. API 파일까지 함께 배포했는지 확인해 주세요.' };
@@ -3071,21 +3077,51 @@
       return false;
     }
     inviteCode = r.code;
+    inviteTier = (r.tier === 'admin') ? 'admin' : 'guest';
     if(!apiKey && settings.engine === 'live'){ settings.engine = 'standard'; saveSettings(); }
     try{ localStorage.setItem(LS_INVITE, inviteCode); }catch(e){}
+    try{ localStorage.setItem(LS_TIER, inviteTier); }catch(e){}
     syncSettingsUI();
-    var rem = (typeof r.remaining === 'number') ? (' · 오늘 남은 테스트 횟수 약 ' + r.remaining + '회') : '';
-    showMsg('✅ 확인됐어요! 이제 🎙️ 마이크나 📞 전화를 눌러 보세요', true);
-    toast('초대 코드 확인 완료! 바로 진짜 통역을 써 보세요 🎉' + rem, 3800);
+    var isAdm = (inviteTier === 'admin');
+    var rem = (!isAdm && typeof r.remaining === 'number') ? (' · 오늘 남은 테스트 횟수 약 ' + r.remaining + '회') : '';
+    showMsg(isAdm ? '🔑 관리자 코드 확인 — 한도 없이 모든 모델을 쓸 수 있어요' : '✅ 확인됐어요! 이제 🎙️ 마이크나 📞 전화를 눌러 보세요', true);
+    toast((isAdm ? '🔑 관리자 코드 확인 완료 — 한도 없이 써 보세요' : '초대 코드 확인 완료! 바로 진짜 통역을 써 보세요 🎉') + rem, 3800);
     return true;
+  }
+  /* v24: 링크에 박힌 초대 코드(?invite=CODE) — 열면 자동 확인 */
+  function inviteFromUrl(){
+    try{
+      var u = new URL(window.location.href);
+      var c = u.searchParams.get('invite') || u.searchParams.get('c') || '';
+      return String(c || '').trim();
+    }catch(e){ return ''; }
+  }
+  function stripInviteParam(){
+    try{
+      var u = new URL(window.location.href);
+      if(u.searchParams.has('invite') || u.searchParams.has('c')){
+        u.searchParams.delete('invite'); u.searchParams.delete('c');
+        var qs = u.searchParams.toString();
+        window.history.replaceState(null, '', u.pathname + (qs ? ('?' + qs) : '') + u.hash);
+      }
+    }catch(e){}
+  }
+  function handleInviteFromUrl(){
+    var c = inviteFromUrl();
+    if(!c) return;
+    if(quickInviteInput) quickInviteInput.value = c;
+    stripInviteParam();
+    saveInviteFrom(c, quickInviteMsg).then(function(ok){
+      if(ok && quickInviteInput) quickInviteInput.value = '';
+    });
   }
 
   /* ════════════════ 설정 UI ════════════════ */
   function syncSettingsUI(){
     var effEngine = useProxy() ? 'standard' : settings.engine;
-    modelSel.value = useProxy() ? 'gemini-helium' : settings.model;
-    modelSel.disabled = useProxy();
-    if(modelInviteNote) modelInviteNote.hidden = !useProxy();
+    modelSel.value = useProxy() ? (adminMode() ? settings.model : 'gemini-helium') : settings.model;
+    modelSel.disabled = useProxy() && !adminMode();
+    if(modelInviteNote) modelInviteNote.hidden = !(useProxy() && !adminMode());
     engineSel.value = effEngine;
     for(var eo = 0; eo < engineSel.options.length; eo++){
       if(engineSel.options[eo].value === 'live') engineSel.options[eo].disabled = useProxy();
@@ -3118,7 +3154,7 @@
     }
     if(inviteMsg){ inviteMsg.textContent = ''; inviteMsg.className = 'invite-msg'; }
     if(inviteStatus){
-      if(!apiKey && inviteCode){ inviteStatus.hidden = false; inviteStatus.textContent = '✅ 초대 코드 저장됨 — 바로 통역할 수 있어요'; }
+      if(!apiKey && inviteCode){ inviteStatus.hidden = false; inviteStatus.textContent = adminMode() ? '🔑 관리자 코드 저장됨 — 한도 없이 모든 모델 사용 가능' : '✅ 초대 코드 저장됨 — 바로 통역할 수 있어요'; }
       else { inviteStatus.hidden = true; inviteStatus.textContent = ''; }
     }
     if(inviteBanner) inviteBanner.hidden = hasAccess();
@@ -3200,7 +3236,9 @@
     inviteClear.addEventListener('click', function(){
       if(!inviteCode){ toast('저장된 초대 코드가 없어요'); return; }
       inviteCode = '';
+      inviteTier = 'guest';
       try{ localStorage.removeItem(LS_INVITE); }catch(e){}
+      try{ localStorage.removeItem(LS_TIER); }catch(e){}
       syncSettingsUI();
       toast('저장된 초대 코드를 지웠어요');
     });
@@ -3214,7 +3252,7 @@
     });
 
     modelSel.addEventListener('change', function(){
-      if(useProxy()){ syncSettingsUI(); return; }
+      if(useProxy() && !adminMode()){ syncSettingsUI(); return; }
       settings.model = modelSel.value; saveSettings();
     });
     engineSel.addEventListener('change', function(){
@@ -3378,6 +3416,7 @@
     setButtons();
     updateStatus();
     bindEvents();
+    handleInviteFromUrl();
     setInterval(meterTick, 90);
     meterTick();
     if(history.length) setTimeout(scrollBottom, 60);
@@ -3407,6 +3446,9 @@
         currentDemoSet: currentDemoSet,
         useProxy: useProxy,
         effectiveModel: effectiveModel,
+        isAdminTier: isAdminTier,
+        adminMode: adminMode,
+        inviteFromUrl: inviteFromUrl,
         verifyInvite: verifyInvite
       };
     }catch(e){}

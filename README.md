@@ -1,7 +1,8 @@
-# 소통 — 문맥 통역기 (PWA) · v23 (대만 번체 중국어 🇹🇼)
+# 소통 — 문맥 통역기 (PWA) · v24 (관리자·지인 등급 분리)
 
 말이 멈추는 틈에 끊어 듣고(VAD), 직전 문맥을 기억해 자연스럽게 번역해 큰 자막 + 음성으로 읽어 주는 실시간 문맥 통역 앱입니다.
-v22에서는 **Vercel 서버 함수(`/api/translate`) 프록시**를 더해, 지인들은 **짧은 초대 코드만 넣으면** 자기 Gemini API 키 없이 바로 진짜 통역을 써 볼 수 있어요. 내 Gemini API 키는 서버(Vercel 환경변수)에만 있고 브라우저로 절대 나가지 않습니다.
+v22에서 **Vercel 서버 함수(`/api/translate`) 프록시**를 더해, 지인들은 **짧은 초대 코드만 넣으면** 자기 Gemini API 키 없이 바로 진짜 통역을 써 볼 수 있어요. 내 Gemini API 키는 서버(Vercel 환경변수)에만 있고 브라우저로 절대 나가지 않습니다.
+v24에서는 **관리자 코드(ADMIN_CODE)**와 **지인 초대 코드(BETA_CODE)**를 나눠, 내 테스트는 한도 없이·지인 배포는 사람별 한도와 기능 제한으로 돌아갑니다. 지인에게는 **`?invite=코드`가 붙은 링크** 하나만 보내면 코드가 저절로 들어가요.
 
 ## 파일 구성 (9개 + `api` 폴더)
 
@@ -9,9 +10,9 @@ v22에서는 **Vercel 서버 함수(`/api/translate`) 프록시**를 더해, 지
 |---|---|
 | `index.html` | 앱 본체 (HTML+CSS+JS 한 파일) |
 | `api/translate.js` | **Vercel 서버 함수** — 초대 코드 확인 후 Gemini로 번역 요청을 대신 보냄 (키는 서버에만) |
-| `api/check-code.js` | **Vercel 서버 함수** — 초대 코드가 맞는지 즉시 확인 (`POST { inviteCode }` → `{ ok, remaining, limit }`) |
+| `api/check-code.js` | **Vercel 서버 함수** — 초대·관리자 코드 확인 (`POST { inviteCode }` → `{ ok, tier: 'admin'\|'guest', remaining, limit }`) |
 | `manifest.webmanifest` | PWA 설치 정보 (이름 소통, standalone, 세로 고정) |
-| `sw.js` | 서비스워커 (cache `sotong-v23`, HTML 네트워크 우선 / 아이콘 캐시 우선 / `/api/`·`/_vercel/`·외부 Gemini 호출은 가로채지 않음) |
+| `sw.js` | 서비스워커 (cache `sotong-v24`, HTML 네트워크 우선 / 아이콘 캐시 우선 / `/api/`·`/_vercel/`·외부 Gemini 호출은 가로채지 않음) |
 | `vercel.json` | `sw.js` no-cache, `manifest.webmanifest` Content-Type, `/api/*` no-store, 함수 실행시간(maxDuration) |
 | `icon-192.png`, `icon-512.png` | 앱 아이콘 (any maskable) |
 | `apple-touch-icon.png` | iPhone 홈 화면 아이콘 (180) |
@@ -22,13 +23,15 @@ v22에서는 **Vercel 서버 함수(`/api/translate`) 프록시**를 더해, 지
 1. GitHub 웹 → 새 저장소 → **Add file → Upload files** 로 이 zip을 풀어 나온 **파일과 `api` 폴더를 함께** 올린다.
    - 저장소 맨 위에 `index.html`·`sw.js`·`vercel.json` 등이 오고, 그 아래 `api/translate.js`·`api/check-code.js`가 와야 한다. (`api` 폴더를 통째로 끌어다 놓으면 경로가 유지된다)
 2. Vercel → **Add New → Project → Import** 로 그 저장소를 연결하고 Deploy. (설정은 기본값 그대로 — `api/` 폴더는 자동으로 서버 함수가 된다)
-3. Vercel 프로젝트 → **Settings → Environment Variables** 에 아래 **3개**를 넣는다.
+3. Vercel 프로젝트 → **Settings → Environment Variables** 에 아래를 넣는다.
 
 | 이름 | 값 | 설명 |
 |---|---|---|
 | `GEMINI_API_KEY` | 내 Gemini API 키 (`AIza…`) | **서버에서만** 쓰이고 브라우저로 절대 나가지 않음 (필수) |
 | `BETA_CODE` | 지인들에게 알려 줄 초대 코드 | 쉼표로 여러 개 가능 (예: `MINSU-2027, FRIEND-77`). 앞뒤 공백·대소문자 무시 (필수) |
-| `DAILY_LIMIT` | `1500` | 하루 전체(지인 모두 합쳐) 통역 호출 한도. 비워도 기본 1500 (선택) |
+| `ADMIN_CODE` | 내(관리자) 코드 | 이 코드로 들어오면 **한도 없음·모델 자유**. 내 폰은 이 코드를 한 번만 넣으면 저장됨 (선택) |
+| `DAILY_LIMIT` | `1500` | 지인 전체 하루 통역 호출 한도. 비워도 기본 1500 (선택) |
+| `PERSON_LIMIT` | `500` | 지인 한 명(코드)당 하루 통역 호출 한도. 비워도 기본 500 (선택) |
 
 4. 환경변수를 넣은 뒤 **Deployments → 맨 위 배포 → ⋯ → Redeploy** 를 한 번 해야 값이 반영된다.
 5. 폰에서 https 주소를 연다.
@@ -43,13 +46,15 @@ v22에서는 **Vercel 서버 함수(`/api/translate`) 프록시**를 더해, 지
 
 ## 지인 테스트 — 초대 코드로 바로 쓰기
 
+0. **링크로 보내기**: `https://<주소>/?invite=지인코드` — 지인이 링크를 누르면 코드가 자동으로 들어가 확인까지 끝나요. (그다음부터는 그 폰에 저장돼서 주소만 열어도 돼요.) 코드는 기기에 저장되지 않고 링크를 연 브라우저의 localStorage(`sotong_invite_code`·`sotong_invite_tier`)에만 남아요.
 1. 앱 첫 화면에 뜨는 **`🎟️ 초대 코드만 입력하면 바로 진짜 통역!`** 칸에 초대 코드를 넣고 **확인** → `POST /api/check-code`로 바로 확인되고, 맞으면 그 폰 브라우저(localStorage `sotong_invite_code`)에 저장돼요.
 2. ⚙️ 설정 맨 위의 **`🎟️ 초대 코드 (지인 테스트)`** 에서도 넣기·바꾸기·지우기를 할 수 있어요.
 3. 초대 코드만 있는 사람은 이렇게 동작해요.
    - 번역 요청은 **`/api/translate`** 로 가고(초대 코드 + 모델 이름만 전송, 내 API 키는 없음), 서버가 Gemini에 대신 요청해요.
    - 모델은 **`gemini-helium`** 고정, **표준 문맥 통역**만 써요. 실시간 동시통역(Live)을 고르면 `"지인 테스트 모드는 표준 문맥 통역(gemini-helium)으로 동작해요!"` 안내와 함께 표준으로 돌아가요.
    - AI 음성(Gemini TTS) 대신 **기기 내장 음성**으로 읽어요.
-   - 틀린 코드: `"초대 코드가 맞지 않아요. 다시 확인해 주세요."` / 하루 한도 초과: `"오늘 지인 테스트 통역 한도(1500회)를 다 썼어요. 내일 다시 시도해 주세요."`
+   - 틀린 코드: `"초대 코드가 맞지 않아요. 다시 확인해 주세요."` / 하루 한도 초과: `"오늘 지인 테스트 통역 한도(500회)를 다 썼어요. 내일 다시 시도해 주세요."`
+   - **관리자 코드(`ADMIN_CODE`)** 로 확인되면 등급이 `admin`: 한도 없이, 모델 선택도 그대로 써요. 설정에 `🔑 관리자 코드 저장됨 — 한도 없이 모든 모델 사용 가능` 이라고 보여요.
 4. **내 Gemini API 키를 넣은 사람**은 초대 코드가 있어도 **내 키로 Google에 직접** 연결해요(기존 그대로, 프록시·한도와 무관). 키를 지우면 저장된 초대 코드로 돌아가요.
 
 ## 쓰는 법
@@ -85,6 +90,15 @@ v22에서는 **Vercel 서버 함수(`/api/translate`) 프록시**를 더해, 지
 | AI 목소리 | `Kore` | Kore·Aoede·Leda·Fenrir·Puck·Umbriel |
 | 말하기 속도 | 1.05x | 0.8 ~ 1.35x |
 | 음높이 (톤) | 1.00 | 0.75 ~ 1.35 (기기 음성에만) |
+
+## v24에서 새로 들어온 것 (관리자·지인 등급 분리)
+
+- 코드에 **등급**이 생겼어요: `ADMIN_CODE`(관리자) / `BETA_CODE`(지인). `POST /api/check-code`가 `tier: 'admin' | 'guest'`를 돌려줘요(응답 헤더 `X-Sotong-Tier`).
+- **관리자 등급**: 하루 한도 없음, `ALLOWED_MODELS` 안에서 모델 자유(`gemini-3.5-flash-lite`·`gemini-3.6-flash`·`gemini-helium`). 앱 설정에서 모델을 골라 쓸 수 있어요.
+- **지인 등급**: `gemini-helium` 서버에서 고정, 하루 한도는 **사람(코드)별 `PERSON_LIMIT`(기본 500)** + **전체 `DAILY_LIMIT`(기본 1500)** 둘 다 검사.
+- **링크로 초대 코드 전달**: `?invite=코드`(또는 `?c=코드`)로 열면 코드가 자동으로 들어가 확인까지 끝나고, 주소에서 파라미터를 지워요. 복사·붙여넣기 실수를 없애요.
+- 기기·브라우저를 따로 판별하지는 않아요. 등급은 **그 폰 브라우저에 저장된 코드·키**로 정해집니다(localStorage `sotong_invite_code`·`sotong_invite_tier`·`sotong_gemini_key`).
+- 서비스워커 캐시 이름 `sotong-v24`.
 
 ## v23에서 새로 들어온 것 (대만 번체 중국어 🇹🇼)
 

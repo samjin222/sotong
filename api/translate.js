@@ -2,8 +2,10 @@
  *
  * Vercel 환경변수:
  *   GEMINI_API_KEY  (필수) Google AI Studio Gemini 키 — 서버 안에서만 쓰고 클라이언트로 절대 내보내지 않는다.
- *   BETA_CODE       (필수) 초대 코드. 쉼표(,)로 여러 개를 넣을 수 있고, 앞뒤 공백·대소문자는 무시한다.
- *   DAILY_LIMIT     (선택) 하루 전체 호출 한도. 기본 1500.
+ *   BETA_CODE       (필수) 지인 초대 코드. 쉼표(,)로 여러 개를 넣을 수 있고, 앞뒤 공백·대소문자는 무시한다.
+ *   ADMIN_CODE      (선택) 관리자(내 테스트) 코드. 이 코드로 오면 한도 없음 · 모델 자유(ALLOWED_MODELS).
+ *   DAILY_LIMIT     (선택) 지인 전체 하루 호출 한도. 기본 1500.
+ *   PERSON_LIMIT    (선택) 지인 한 명(코드)당 하루 호출 한도. 기본 500.
  *
  * 요청: POST /api/translate  JSON { inviteCode, mode: 'audio'|'text', model, payload }
  *   payload 는 Gemini generateContent 요청 본문(system_instruction/contents/generationConfig)이다.
@@ -18,6 +20,7 @@ var GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 var ALLOWED_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-helium'];
 var DEFAULT_MODEL = 'gemini-helium';
 var DEFAULT_DAILY_LIMIT = 1500;
+var DEFAULT_PERSON_LIMIT = 500;
 var MAX_BODY_BYTES = 8 * 1024 * 1024; // 오디오 base64 포함 요청 상한(약 8MB)
 var MAX_OUTPUT_TOKENS = 1024;
 var UPSTREAM_TIMEOUT_MS = 25000;
@@ -42,6 +45,33 @@ function dailyLimit() {
   return DEFAULT_DAILY_LIMIT;
 }
 
+function personLimit() {
+  var n = parseInt(process.env.PERSON_LIMIT, 10);
+  if (isFinite(n) && n > 0) return n;
+  return DEFAULT_PERSON_LIMIT;
+}
+
+/* 사람별(코드별) 하루 카운터 — 서버 메모리 */
+function personCount(code) {
+  var g = globalThis;
+  if (!g.__sotongDailyByCode || typeof g.__sotongDailyByCode !== 'object') g.__sotongDailyByCode = { day: '', counts: {} };
+  var c = g.__sotongDailyByCode;
+  var today = kstDay();
+  if (c.day !== today || !c.counts || typeof c.counts !== 'object') { c.day = today; c.counts = {}; }
+  var key = String(code || '').trim().toLowerCase();
+  var n = c.counts[key];
+  return (typeof n === 'number' && n > 0) ? n : 0;
+}
+
+function addPersonCount(code) {
+  var g = globalThis;
+  personCount(code); // 오늘 날짜·구조 보정
+  var c = g.__sotongDailyByCode;
+  var key = String(code || '').trim().toLowerCase();
+  c.counts[key] = personCount(code) + 1;
+  return c.counts[key];
+}
+
 /* ───────── 초대 코드 ───────── */
 function normalizeCodes(raw) {
   return String(raw || '').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
@@ -49,6 +79,17 @@ function normalizeCodes(raw) {
 
 function codeOk(input) {
   var codes = normalizeCodes(process.env.BETA_CODE);
+  if (!codes.length) return false;
+  var v = String(input || '').trim().toLowerCase();
+  if (!v) return false;
+  for (var i = 0; i < codes.length; i++) {
+    if (codes[i] === v) return true;
+  }
+  return false;
+}
+
+function adminOk(input) {
+  var codes = normalizeCodes(process.env.ADMIN_CODE);
   if (!codes.length) return false;
   var v = String(input || '').trim().toLowerCase();
   if (!v) return false;
@@ -210,7 +251,7 @@ module.exports = async function handler(req, res) {
   if (!apiKey) {
     return fail(res, 500, '서버에 GEMINI_API_KEY가 설정되지 않았어요. Vercel 환경변수를 확인해 주세요.');
   }
-  if (!normalizeCodes(process.env.BETA_CODE).length) {
+  if (!normalizeCodes(process.env.BETA_CODE).length && !normalizeCodes(process.env.ADMIN_CODE).length) {
     return fail(res, 500, '서버에 BETA_CODE(초대 코드)가 설정되지 않았어요. Vercel 환경변수를 확인해 주세요.');
   }
 
@@ -223,29 +264,46 @@ module.exports = async function handler(req, res) {
   }
   if (!body || typeof body !== 'object') return fail(res, 400, '요청 형식이 올바르지 않아요.');
 
-  if (!codeOk(body.inviteCode)) {
+  var isAdmin = adminOk(body.inviteCode);
+  if (!isAdmin && !codeOk(body.inviteCode)) {
     return fail(res, 401, '초대 코드가 맞지 않아요. 다시 확인해 주세요.');
   }
 
   var mode = (body.mode === 'audio') ? 'audio' : (body.mode === 'text' ? 'text' : '');
   if (!mode) return fail(res, 400, '요청 형식이 올바르지 않아요.');
 
-  var model = ALLOWED_MODELS.indexOf(String(body.model || '')) !== -1 ? String(body.model) : DEFAULT_MODEL;
+  var requestedModel = ALLOWED_MODELS.indexOf(String(body.model || '')) !== -1 ? String(body.model) : DEFAULT_MODEL;
+  var model = isAdmin ? requestedModel : DEFAULT_MODEL;
 
   var payload = cleanPayload(body.payload, mode);
   if (!payload) return fail(res, 400, '요청 형식이 올바르지 않아요.');
 
-  var limit = dailyLimit();
-  var c = counter();
-  if (c.count >= limit) {
-    return fail(res, 429, '오늘 지인 테스트 통역 한도(' + limit + '회)를 다 썼어요. 내일 다시 시도해 주세요.', {
-      'X-Daily-Remaining': '0',
-      'X-Daily-Limit': String(limit)
-    });
+  var dailyHeaders = { 'X-Sotong-Tier': isAdmin ? 'admin' : 'guest' };
+  if (!isAdmin) {
+    var limit = dailyLimit();
+    var c = counter();
+    var plimit = personLimit();
+    var pcount = personCount(body.inviteCode);
+    if (pcount >= plimit) {
+      return fail(res, 429, '오늘 지인 테스트 통역 한도(' + plimit + '회)를 다 썼어요. 내일 다시 시도해 주세요.', {
+        'X-Sotong-Tier': 'guest',
+        'X-Daily-Remaining': '0',
+        'X-Daily-Limit': String(plimit)
+      });
+    }
+    if (c.count >= limit) {
+      return fail(res, 429, '오늘 지인 테스트 통역 한도(' + limit + '회)를 다 썼어요. 내일 다시 시도해 주세요.', {
+        'X-Sotong-Tier': 'guest',
+        'X-Daily-Remaining': '0',
+        'X-Daily-Limit': String(limit)
+      });
+    }
+    c.count += 1;
+    addPersonCount(body.inviteCode);
+    var remaining = Math.max(0, Math.min(plimit - pcount - 1, limit - c.count));
+    dailyHeaders['X-Daily-Remaining'] = String(remaining);
+    dailyHeaders['X-Daily-Limit'] = String(plimit);
   }
-  c.count += 1;
-  var remaining = Math.max(0, limit - c.count);
-  var dailyHeaders = { 'X-Daily-Remaining': String(remaining), 'X-Daily-Limit': String(limit) };
 
   var url = GEMINI_BASE + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
   var ctrl = new AbortController();
@@ -271,8 +329,9 @@ module.exports = async function handler(req, res) {
     res.statusCode = upRes.status;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store, max-age=0');
-    res.setHeader('X-Daily-Remaining', dailyHeaders['X-Daily-Remaining']);
-    res.setHeader('X-Daily-Limit', dailyHeaders['X-Daily-Limit']);
+    if (dailyHeaders['X-Daily-Remaining'] !== undefined) res.setHeader('X-Daily-Remaining', dailyHeaders['X-Daily-Remaining']);
+    if (dailyHeaders['X-Daily-Limit'] !== undefined) res.setHeader('X-Daily-Limit', dailyHeaders['X-Daily-Limit']);
+    res.setHeader('X-Sotong-Tier', isAdmin ? 'admin' : 'guest');
     res.setHeader('X-Sotong-Model', model);
     return res.end(upText || '{}');
   }
