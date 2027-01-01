@@ -204,6 +204,15 @@
   .empty p{margin:0 0 8px}
   .empty b{color:var(--ink)}
   .empty-sub{font-size:12px;color:var(--dim)}
+  .invite-banner{margin:4px 0 12px;padding:12px 12px 11px;border:1px solid rgba(45,212,191,.35);border-radius:16px;background:rgba(45,212,191,.08);text-align:left}
+  .invite-banner-t{font-size:13.5px;font-weight:800;color:var(--teal-l);margin-bottom:8px;text-align:center}
+  .invite-quick-row{display:flex;gap:8px}
+  .invite-quick-row input{flex:1;min-width:0;background:#0a142c;border:1px solid var(--line);border-radius:12px;padding:11px 12px;color:var(--ink);font:inherit;font-size:16px;outline:none}
+  .invite-quick-row input:focus{border-color:rgba(45,212,191,.55)}
+  .invite-msg{margin-top:7px;font-size:12px;line-height:1.5;color:var(--red-l);text-align:center}
+  .invite-msg:empty{display:none}
+  .invite-msg.ok{color:var(--teal-l)}
+  .invite-status{margin-top:7px;font-size:12px;font-weight:700;color:var(--teal-l)}
   .t-item{
     display:flex;gap:8px;align-items:flex-start;
     padding:10px 9px 10px 11px;border-radius:14px;
@@ -420,7 +429,7 @@
       </div>
     </div>
     <div class="top-actions">
-      <button id="pairBtn" class="chip pair" type="button" aria-label="언어 바꾸기 (영어/일본어/자동)" title="언어 바꾸기: 🇺🇸 영어 ↔ 한국어 · 🇯🇵 일본어 ↔ 한국어 · 🌐 자동">🇺🇸 EN</button>
+      <button id="pairBtn" class="chip pair" type="button" aria-label="언어 바꾸기 (영어/일본어/중국어/자동)" title="언어 바꾸기: 🇺🇸 영어 ↔ 한국어 · 🇯🇵 일본어 ↔ 한국어 · 🇹🇼 중국어(번체) ↔ 한국어 · 🌐 자동">🇺🇸 EN</button>
       <button id="dirBtn" class="chip dir" type="button" aria-label="통역 방향 바꾸기">EN → KO</button>
       <button id="setBtn" class="chip gear" type="button" aria-label="설정">⚙️</button>
     </div>
@@ -459,8 +468,16 @@
     <section id="transcript" class="transcript is-empty" aria-label="대화 기록">
       <div id="emptyState" class="empty">
         <div class="empty-title">🎧 말하면 바로 통역해 드려요</div>
-        <p><b>🎙️ 마이크</b> — 한 번 말하고 바로 번역<br><b>📞 전화</b> — 켜 두면 문장마다 끊어 계속 통역<br><b>⚙️ 설정</b> — Gemini API 키를 넣으면 진짜 번역!</p>
-        <p class="empty-sub">키 없이도 바로 체험할 수 있어요<br>🇺🇸 EN ↔ KO · 🇯🇵 JA ↔ KO · 🌐 자동 — 맨 위 언어 버튼으로 골라요</p>
+        <p><b>🎙️ 마이크</b> — 한 번 말하고 바로 번역<br><b>📞 전화</b> — 켜 두면 문장마다 끊어 계속 통역<br><b>🎟️ 초대 코드</b> — 초대 코드만 입력하면 바로 진짜 통역!</p>
+        <div id="inviteBanner" class="invite-banner" hidden>
+          <div class="invite-banner-t">🎟️ 초대 코드만 입력하면 바로 진짜 통역!</div>
+          <div class="invite-quick-row">
+            <input id="quickInviteInput" type="text" placeholder="초대 코드 입력" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="초대 코드">
+            <button id="quickInviteBtn" class="primary-btn" type="button">확인</button>
+          </div>
+          <div id="quickInviteMsg" class="invite-msg" role="status"></div>
+        </div>
+        <p class="empty-sub">초대 코드나 API 키 없이도 데모로 바로 체험할 수 있어요<br>🇺🇸 EN ↔ KO · 🇯🇵 JA ↔ KO · 🇹🇼 繁中 ↔ KO · 🌐 자동 — 맨 위 언어 버튼으로 골라요</p>
         <button id="emptyDemoBtn" class="primary-btn" type="button">▶ 데모로 먼저 체험해 보기</button>
       </div>
       <div id="tList"></div>
@@ -496,14 +513,29 @@
     <button id="setClose" class="d-close" type="button" aria-label="닫기">✕</button>
   </div>
 
+  <div class="set-block" id="inviteBlock">
+    <div class="set-title">🎟️ 초대 코드 (지인 테스트)</div>
+    <div class="key-row">
+      <input id="inviteInput" type="text" placeholder="초대 코드 입력" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="초대 코드">
+    </div>
+    <div class="row-btns">
+      <button id="inviteSave" class="primary-btn" type="button">확인하고 저장</button>
+      <button id="inviteClear" class="ghost-btn" type="button">지우기</button>
+    </div>
+    <div id="inviteMsg" class="invite-msg" role="status" style="text-align:left"></div>
+    <div id="inviteStatus" class="invite-status" hidden></div>
+    <p class="note">초대 코드만 넣으면 <b>내 Gemini API 키 없이</b> 바로 진짜 통역을 써요. (지인 테스트 모드 · 표준 문맥 통역 <b>gemini-helium</b> · 기기 내장 음성)<br>내 API 키도 넣어 두었다면 내 키로 Google에 직접 연결돼요.</p>
+  </div>
+
   <div class="set-block">
     <div class="set-title">🌐 언어 모드</div>
     <div id="langModeRow" class="seg-row" role="group" aria-label="언어 모드 선택">
       <button class="seg-btn" data-dir="en" type="button">🇺🇸 EN ↔ KO</button>
       <button class="seg-btn" data-dir="ja" type="button">🇯🇵 JA ↔ KO</button>
+      <button class="seg-btn" data-dir="zh" type="button">🇹🇼 繁中 ↔ KO</button>
       <button class="seg-btn" data-dir="auto" type="button">🌐 자동</button>
     </div>
-    <p class="note">고른 뒤 맨 위 방향 버튼을 누르면 <b>EN → KO ↔ KO → EN</b>, <b>JA → KO ↔ KO → JA</b>처럼 방향만 바로 바뀌어요.<br><b>자동</b>은 한국어·영어·일본어를 알아서 감지해서, 외국어는 한국어로 / 한국어는 직전에 들린 외국어(일본어 또는 영어)로 옮겨요.</p>
+    <p class="note">고른 뒤 맨 위 방향 버튼을 누르면 <b>EN → KO ↔ KO → EN</b>, <b>JA → KO ↔ KO → JA</b>, <b>繁中 → KO ↔ KO → 繁中</b>처럼 방향만 바로 바뀌어요.<br><b>자동</b>은 한국어·영어·일본어·중국어를 알아서 감지해서, 외국어는 한국어로 / 한국어는 직전에 들린 외국어로 옮겨요.<br>🇹🇼 중국어는 <b>대만에서 쓰는 번체(繁體中文)</b>로 옮겨요.</p>
   </div>
 
   <div class="set-block">
@@ -553,6 +585,7 @@
         <option value="gemini-helium">gemini-helium (최신 주력 · 비교용)</option>
       </select>
     </div>
+    <p class="note" id="modelInviteNote" hidden>지인 테스트(초대 코드) 모드에서는 <b>gemini-helium</b>으로 동작해요.</p>
   </div>
 
   <div class="set-block">
@@ -640,13 +673,17 @@
       <span class="set-title">🗣️ 일본어 목소리</span>
       <select id="jaVoiceSel" aria-label="일본어 목소리 선택" style="max-width:56%"></select>
     </div>
+    <div class="set-row" style="margin-top:8px">
+      <span class="set-title">🗣️ 중국어 목소리</span>
+      <select id="zhVoiceSel" aria-label="중국어 목소리 선택" style="max-width:56%"></select>
+    </div>
     <button id="voiceTestBtn" class="ghost-btn full" type="button" style="margin-top:10px">🔊 선택한 목소리 미리 듣기</button>
     <p class="note">기본은 폰에 깔린 목소리 중에서 골라요. <b>AI 음성</b>은 Gemini TTS로 성우급 목소리로 읽어요(키 필요 · 말하기 속도는 배속으로 반영 · 실패하면 기기 목소리로 자동 대체).</p>
   </div>
 
   <div class="set-block">
     <div class="set-title">🎬 데모 모드</div>
-    <p class="note">API 키 없이도 모건 프리먼 · 제이미 폭스 대화(🇺🇸 EN ↔ KO) 또는 일본 여행 회화(🇯🇵 JA ↔ KO 모드) 4덩어리로 <b>중간 끊어 듣기 → 문맥 → 큰 자막 → 음성 출력</b>을 그대로 체험해요. 맨 위 언어 버튼을 🇯🇵 JA로 바꾸면 일본 여행 회화 데모가 나와요.</p>
+    <p class="note">API 키 없이도 모건 프리먼 · 제이미 폭스 대화(🇺🇸 EN ↔ KO) · 일본 여행 회화(🇯🇵 JA ↔ KO) · 대만 여행 회화(🇹🇼 繁中 ↔ KO) 4덩어리로 <b>중간 끊어 듣기 → 문맥 → 큰 자막 → 음성 출력</b>을 그대로 체험해요. 맨 위 언어 버튼을 바꾸면 그 나라 여행 회화 데모가 나와요.</p>
     <button id="demoRun" class="primary-btn full" type="button">▶ 데모 재생</button>
   </div>
 
@@ -660,6 +697,7 @@
     <div class="set-title">💡 사용 팁</div>
     <p class="note">
       · 🇯🇵 <b>일본어</b>: 맨 위 <b>🇺🇸 EN</b> 버튼을 눌러 <b>🇯🇵 JA</b>로 바꾸고, 방향 버튼(JA → KO ↔ KO → JA)으로 말하는 쪽을 골라요. 한국어 → 일본어는 공손한 です/ます체로 옮겨요<br>
+      · 🇹🇼 <b>중국어(대만)</b>: 맨 위 언어 버튼을 <b>🇹🇼 繁中</b>으로 바꾸고, 방향 버튼(繁中 → KO ↔ KO → 繁中)으로 말하는 쪽을 골라요. 한국어 → 중국어는 대만에서 쓰는 공손한 번체(繁體中文)로 옮겨요<br>
       · 🎙️ <b>마이크</b>: 한 번 말하고 번역 (눈으로 보기 좋아요)<br>
       · 📞 <b>전화</b>: 한 번 누르면 계속 들으며 문장마다 끊어 번역하고 읽어 줘요<br>
       · ⚡ <b>실시간 동시통역</b>: ⚙️ 설정 → 통역 엔진을 실시간(Live)으로 바꾸고 🎙️/📞 → 말하는 대로 바로 통역 음성이 나와요<br>
@@ -679,10 +717,11 @@
   var LS_KEY = 'sotong_gemini_key';
   var LS_SET = 'sotong_settings_v1';
   var LS_HIST = 'sotong_history_v1';
-  var DEFAULTS = { model: 'gemini-helium', pauseMs: 1000, maxChunkMs: 10000, ctxN: 3, ttsOn: false, rate: 1.05, pitch: 1.0, koVoice: '', enVoice: '', jaVoice: '', dir: 'en-ko', engine: 'standard', liveVoice: 'clone', ttsEngine: 'browser', ttsModel: 'gemini-3.8-flash-lite-tts', ttsVoice: 'Kore' };
-  var DIRS = ['en-ko', 'ko-en', 'ja-ko', 'ko-ja', 'auto'];
-  var DIR_LABEL = { 'en-ko': 'EN → KO', 'ko-en': 'KO → EN', 'ja-ko': 'JA → KO', 'ko-ja': 'KO → JA', 'auto': '자동 ↻' };
-  var PAIR_LABEL = { en: '🇺🇸 EN', ja: '🇯🇵 JA', auto: '🌐 자동' };
+  var LS_INVITE = 'sotong_invite_code';
+  var DEFAULTS = { model: 'gemini-helium', pauseMs: 1000, maxChunkMs: 10000, ctxN: 3, ttsOn: false, rate: 1.05, pitch: 1.0, koVoice: '', enVoice: '', jaVoice: '', zhVoice: '', dir: 'en-ko', engine: 'standard', liveVoice: 'clone', ttsEngine: 'browser', ttsModel: 'gemini-3.8-flash-lite-tts', ttsVoice: 'Kore' };
+  var DIRS = ['en-ko', 'ko-en', 'ja-ko', 'ko-ja', 'zh-ko', 'ko-zh', 'auto'];
+  var DIR_LABEL = { 'en-ko': 'EN → KO', 'ko-en': 'KO → EN', 'ja-ko': 'JA → KO', 'ko-ja': 'KO → JA', 'zh-ko': '繁中 → KO', 'ko-zh': 'KO → 繁中', 'auto': '자동 ↻' };
+  var PAIR_LABEL = { en: '🇺🇸 EN', ja: '🇯🇵 JA', zh: '🇹🇼 繁中', auto: '🌐 자동' };
   var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-helium'];
   var ENGINES = ['standard', 'live'];
   var LIVE_MODEL = 'gemini-4-live-translate';
@@ -707,7 +746,9 @@
     "5. 번역문 한 줄만 출력한다. 원문 반복, 따옴표로 감싸기, 인사말, '번역:' 같은 접두어, 줄바꿈을 넣지 않는다.",
     '6. 방향은 [이번 방향]을 따른다. 원문이 이미 대상 언어처럼 보여도 지시된 방향으로 옮긴다.',
     '7. 일본어 → 한국어: 일본어의 생략된 주어와 경어(です/ます/敬語)·반말을 상황에 맞게 자연스러운 한국어 구어체로 옮긴다. (딱딱한 번역투 금지)',
-    '8. 한국어 → 일본어: 여행 현장(식당·호텔·택시·쇼핑·역)에서 바로 쓸 수 있는 자연스럽고 공손한 일본어(です/ます体)로 옮긴다. 한자+가나로 쓰고 로마자·후리가나·주석은 넣지 않는다.'
+    '8. 한국어 → 일본어: 여행 현장(식당·호텔·택시·쇼핑·역)에서 바로 쓸 수 있는 자연스럽고 공손한 일본어(です/ます体)로 옮긴다. 한자+가나로 쓰고 로마자·후리가나·주석은 넣지 않는다.',
+    '9. 중국어(대만·번체) → 한국어: 생략된 주어와 어기를 상황에 맞게 살려 자연스러운 한국어 구어체로 옮긴다. 대만에서 쓰는 말(計程車→택시, 捷運→지하철 등)은 그대로 살린다.',
+    '10. 한국어 → 중국어: 대만 현장(식당·호텔·택시·편의점·역)에서 바로 쓸 수 있는 자연스럽고 공손한 번체 중국어(繁體中文, 타이완 국어 國語 — 請問·謝謝·不好意思 같은 표현)로 옮긴다. 간체자·병음·주석은 넣지 않는다.'
   ].join('\n');
 
   var DEMO = [
@@ -737,6 +778,14 @@
     { ja: 'すみません、写真を撮ってもらえますか？', ko: '저기요, 사진 좀 찍어 주실 수 있나요?' }
   ];
 
+  // 🇹🇼 대만 여행 회화 데모 (繁中 ↔ KO 모드에서 재생)
+  var DEMO_ZH = [
+    { zh: '請問，有兩位的位子嗎？', ko: '저기요, 두 명 자리 있나요?' },
+    { zh: '不好意思，可以刷卡嗎？', ko: '저기요, 카드로 결제 되나요?' },
+    { zh: '請問幾點前要退房？', ko: '체크아웃은 몇 시까지인가요?' },
+    { zh: '不好意思，可以幫我們拍張照嗎？', ko: '저기요, 사진 좀 찍어 주실 수 있나요?' }
+  ];
+
   /* ════════════════ DOM ════════════════ */
   function $(id){ return document.getElementById(id); }
   var statusPill = $('statusPill'), statusText = $('statusText'), dirBtn = $('dirBtn'), pairBtn = $('pairBtn'), setBtn = $('setBtn');
@@ -748,11 +797,14 @@
   var micBtn = $('micBtn'), micSub = $('micSub'), callBtn = $('callBtn'), callMain = $('callMain'), callSub = $('callSub');
   var backdrop = $('backdrop'), drawer = $('drawer'), setClose = $('setClose');
   var keyInput = $('keyInput'), keyEye = $('keyEye'), keySave = $('keySave'), keyClear = $('keyClear');
+  var inviteInput = $('inviteInput'), inviteSave = $('inviteSave'), inviteClear = $('inviteClear'), inviteMsg = $('inviteMsg'), inviteStatus = $('inviteStatus');
+  var inviteBanner = $('inviteBanner'), quickInviteInput = $('quickInviteInput'), quickInviteBtn = $('quickInviteBtn'), quickInviteMsg = $('quickInviteMsg');
+  var modelInviteNote = $('modelInviteNote');
   var modelSel = $('modelSel'), pauseRange = $('pauseRange'), pauseVal = $('pauseVal');
   var maxRange = $('maxRange'), maxVal = $('maxVal'), ctxSel = $('ctxSel');
   var ttsChk = $('ttsChk'), rateRange = $('rateRange'), rateVal = $('rateVal');
   var pitchRange = $('pitchRange'), pitchVal = $('pitchVal');
-  var koVoiceSel = $('koVoiceSel'), enVoiceSel = $('enVoiceSel'), jaVoiceSel = $('jaVoiceSel'), voiceTestBtn = $('voiceTestBtn');
+  var koVoiceSel = $('koVoiceSel'), enVoiceSel = $('enVoiceSel'), jaVoiceSel = $('jaVoiceSel'), zhVoiceSel = $('zhVoiceSel'), voiceTestBtn = $('voiceTestBtn');
   var engineSel = $('engineSel'), liveVoiceBox = $('liveVoiceBox'), liveVoiceSel = $('liveVoiceSel'), ttsEngineSel = $('ttsEngineSel'), ttsModelSel = $('ttsModelSel'), ttsVoiceSel = $('ttsVoiceSel'), aiTtsBox = $('aiTtsBox');
   var liveBadge = $('liveBadge');
   var demoRun = $('demoRun'), installBtn = $('installBtn'), installNote = $('installNote'), langModeRow = $('langModeRow');
@@ -760,6 +812,7 @@
 
   /* ════════════════ 상태 ════════════════ */
   var apiKey = '';
+  var inviteCode = '';
   var settings = Object.assign({}, DEFAULTS);
   var history = [];
   var contextBasket = [];
@@ -779,8 +832,8 @@
   var liveRecTick = null;
 
   var demoRunning = false, demoStartAt = 0, demoTimers = [], demoItems = [];
-  var lastLang = 'en';                          // 자동 모드: 직전에 들린 외국어(ko가 아닐 때 ja/en) 기억
-  var dirByPair = { en: 'en-ko', ja: 'ja-ko' }; // 짝별 마지막 방향 기억
+  var lastLang = 'en';                          // 자동 모드: 직전에 들린 외국어(ko가 아닐 때 ja/en/zh) 기억
+  var dirByPair = { en: 'en-ko', ja: 'ja-ko', zh: 'zh-ko' }; // 짝별 마지막 방향 기억
 
   var jobQueue = [], jobBusy = false, busyCount = 0;
 
@@ -817,6 +870,18 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, ms || 2600);
   }
+  // 내 API 키가 있으면 직접 연결, 없고 초대 코드만 있으면 서버 프록시(/api/translate)로 연결한다.
+  function useProxy(){ return !apiKey && !!inviteCode; }
+  function hasAccess(){ return !!apiKey || !!inviteCode; }
+  function effectiveModel(){ return useProxy() ? 'gemini-helium' : settings.model; }
+  function fallbackToStandard(by){
+    toast('지인 테스트 모드는 표준 문맥 통역(gemini-helium)으로 동작해요!', 3600);
+    settings.engine = 'standard';
+    saveSettings();
+    syncSettingsUI();
+    setButtons(); updateStatus();
+    if(by === 'call') toggleCall(); else toggleMic();
+  }
 
   /* ════════════════ 저장 / 불러오기 ════════════════ */
   function saveSettings(){
@@ -832,6 +897,7 @@
   }
   function loadState(){
     try{ apiKey = localStorage.getItem(LS_KEY) || ''; }catch(e){ apiKey = ''; }
+    try{ inviteCode = String(localStorage.getItem(LS_INVITE) || '').trim(); }catch(e){ inviteCode = ''; }
     try{
       var raw = localStorage.getItem(LS_SET);
       var s = raw ? JSON.parse(raw) : {};
@@ -840,6 +906,7 @@
     if(DIRS.indexOf(settings.dir) === -1) settings.dir = DEFAULTS.dir;
     if(MODELS.indexOf(settings.model) === -1) settings.model = DEFAULTS.model;
     if(ENGINES.indexOf(settings.engine) === -1) settings.engine = DEFAULTS.engine;
+    if(!apiKey && inviteCode && settings.engine === 'live') settings.engine = 'standard';
     if(!settings.liveVoice || (settings.liveVoice !== 'clone' && AI_VOICES.indexOf(settings.liveVoice) === -1)) settings.liveVoice = 'clone';
     if(settings.ttsEngine !== 'ai') settings.ttsEngine = 'browser';
     if(TTS_MODELS.indexOf(settings.ttsModel) === -1) settings.ttsModel = DEFAULTS.ttsModel;
@@ -852,10 +919,12 @@
     settings.koVoice = String(settings.koVoice || '');
     settings.enVoice = String(settings.enVoice || '');
     settings.jaVoice = String(settings.jaVoice || '');
+    settings.zhVoice = String(settings.zhVoice || '');
     settings.ttsOn = settings.ttsOn !== false;
     if(settings.dir === 'ja-ko' || settings.dir === 'ko-ja'){ dirByPair.ja = settings.dir; lastLang = 'ja'; }
+    if(settings.dir === 'zh-ko' || settings.dir === 'ko-zh'){ dirByPair.zh = settings.dir; lastLang = 'zh'; }
     if(settings.dir === 'en-ko' || settings.dir === 'ko-en'){ dirByPair.en = settings.dir; lastLang = 'en'; }
-    if(settings.dir === 'auto') autoLang = (lastLang === 'ja') ? 'ja-JP' : 'en-US';
+    if(settings.dir === 'auto') autoLang = voiceCodeForLang(autoTgtLang());
 
     // 기록 복원
     try{
@@ -865,7 +934,7 @@
           if(it && typeof it.orig === 'string' && typeof it.trans === 'string' && it.orig && it.trans){
             addHistoryItem({
               id: uid(), t: Number(it.t) || Date.now(), orig: it.orig, trans: it.trans,
-              pending: false, error: false, tgt: (it.tgt === 'en' || it.tgt === 'ja') ? it.tgt : 'ko',
+              pending: false, error: false, tgt: (it.tgt === 'en' || it.tgt === 'ja' || it.tgt === 'zh') ? it.tgt : 'ko',
               dirLabel: it.dirLabel || '', demo: !!it.demo, live: !!it.live
             }, { silent: true });
           }
@@ -1176,17 +1245,28 @@
     var en = (s.match(/[A-Za-z]/g) || []).length;
     if(kana > 0) return 'ja';
     if(ko > 0 && ko >= en) return 'ko';
-    if(han > 0 && en === 0) return 'ja';
+    if(han > 0 && en === 0) return 'zh';
     if(en > 0) return 'en';
     if(ko > 0) return 'ko';
-    return han > 0 ? 'ja' : 'en';
+    return han > 0 ? 'zh' : 'en';
+  }
+  // 자동 모드에서 한국어를 들었을 때 돌려줄 상대 언어(직전 외국어)
+  function autoTgtLang(){
+    return (lastLang === 'ja' || lastLang === 'zh') ? lastLang : 'en';
+  }
+  // 언어 코드 → 기기 음성 코드
+  function voiceCodeForLang(lang){
+    if(lang === 'ja') return 'ja-JP';
+    if(lang === 'zh') return 'zh-TW';
+    if(lang === 'en') return 'en-US';
+    return 'ko-KR';
   }
   function dirShortLabel(src, tgt){
-    var nm = { en: 'EN', ko: 'KO', ja: 'JA' };
+    var nm = { en: 'EN', ko: 'KO', ja: 'JA', zh: '繁中' };
     return (nm[src] || 'EN') + ' → ' + (nm[tgt] || 'KO');
   }
   function dirFullLabel(src, tgt){
-    var nm = { en: '영어', ko: '한국어', ja: '일본어' };
+    var nm = { en: '영어', ko: '한국어', ja: '일본어', zh: '중국어' };
     return (nm[src] || '영어') + ' → ' + (nm[tgt] || '한국어');
   }
   function resolveDirection(text){
@@ -1195,16 +1275,19 @@
     else if(settings.dir === 'ko-en'){ src = 'ko'; tgt = 'en'; }
     else if(settings.dir === 'ja-ko'){ src = 'ja'; tgt = 'ko'; }
     else if(settings.dir === 'ko-ja'){ src = 'ko'; tgt = 'ja'; }
+    else if(settings.dir === 'zh-ko'){ src = 'zh'; tgt = 'ko'; }
+    else if(settings.dir === 'ko-zh'){ src = 'ko'; tgt = 'zh'; }
     else {
       src = detectSrc(text);
-      if(src === 'ko') tgt = (lastLang === 'ja') ? 'ja' : 'en';
+      if(src === 'ko') tgt = autoTgtLang();
       else tgt = 'ko';
     }
-    return { src: src, tgt: tgt, label: dirFullLabel(src, tgt), short: dirShortLabel(src, tgt) };
+    return { src: src, tgt: tgt, label: dirFullLabel(src, tgt), short: dirShortLabel(src, tgt), srcLabel: src, tgtLabel: tgt };
   }
   function currentPair(){
     if(settings.dir === 'auto') return 'auto';
     if(settings.dir === 'ja-ko' || settings.dir === 'ko-ja') return 'ja';
+    if(settings.dir === 'zh-ko' || settings.dir === 'ko-zh') return 'zh';
     return 'en';
   }
   function syncLangModeUI(){
@@ -1221,7 +1304,8 @@
     settings.dir = next;
     if(next === 'en-ko' || next === 'ko-en'){ dirByPair.en = next; lastLang = 'en'; }
     if(next === 'ja-ko' || next === 'ko-ja'){ dirByPair.ja = next; lastLang = 'ja'; }
-    if(next === 'auto') autoLang = (lastLang === 'ja') ? 'ja-JP' : 'en-US';
+    if(next === 'zh-ko' || next === 'ko-zh'){ dirByPair.zh = next; lastLang = 'zh'; }
+    if(next === 'auto') autoLang = voiceCodeForLang(autoTgtLang());
     saveSettings();
     dirBtn.textContent = DIR_LABEL[settings.dir] || DIR_LABEL['en-ko'];
     if(pairBtn) pairBtn.textContent = PAIR_LABEL[currentPair()] || PAIR_LABEL.en;
@@ -1237,13 +1321,16 @@
     else if(d === 'ko-en') applyDir('en-ko', '영어 → 한국어로 통역해요');
     else if(d === 'ja-ko') applyDir('ko-ja', '한국어 → 일본어로 통역해요 (공손한 です/ます체)');
     else if(d === 'ko-ja') applyDir('ja-ko', '일본어 → 한국어로 통역해요');
+    else if(d === 'zh-ko') applyDir('ko-zh', '한국어 → 중국어(대만 번체)로 통역해요');
+    else if(d === 'ko-zh') applyDir('zh-ko', '중국어(대만 번체) → 한국어로 통역해요');
     else applyDir('en-ko', '자동 모드에서 영어 → 한국어로 바꿨어요');
   }
   function cyclePair(){
     var cur = currentPair();
-    var next = cur === 'en' ? 'ja' : (cur === 'ja' ? 'auto' : 'en');
+    var next = cur === 'en' ? 'ja' : (cur === 'ja' ? 'zh' : (cur === 'zh' ? 'auto' : 'en'));
     if(next === 'ja') applyDir(dirByPair.ja || 'ja-ko', '🇯🇵 일본어 ↔ 한국어 모드 — 방향 버튼으로 JA → KO ↔ KO → JA');
-    else if(next === 'auto') applyDir('auto', '🌐 자동 모드 — 듣는 말이 한국어·영어·일본어 어느 쪽이든 알아서 통역해요');
+    else if(next === 'zh') applyDir(dirByPair.zh || 'zh-ko', '🇹🇼 중국어(대만 번체) ↔ 한국어 모드 — 방향 버튼으로 繁中 → KO ↔ KO → 繁中');
+    else if(next === 'auto') applyDir('auto', '🌐 자동 모드 — 듣는 말이 한국어·영어·일본어·중국어 어느 쪽이든 알아서 통역해요');
     else applyDir(dirByPair.en || 'en-ko', '🇺🇸 영어 ↔ 한국어 모드 — 방향 버튼으로 EN → KO ↔ KO → EN');
   }
 
@@ -1257,43 +1344,57 @@
     }
     parts.push('[이번 방향] ' + dir.label);
     if(dir.src === 'ja') parts.push('[원문] 일본어 — 생략된 주어와 경어(です/ます/敬語)를 상황에 맞게 풀어 자연스러운 한국어로 옮긴다.');
+    else if(dir.src === 'zh') parts.push('[원문] 중국어(대만·번체) — 생략된 주어와 어기를 상황에 맞게 살려 자연스러운 한국어로 옮긴다.');
     parts.push('[번역할 원문] ' + item.orig);
     if(dir.tgt === 'ko') parts.push('[출력] 위 원문을 자연스러운 한국어 구어체 한 줄로만 통역:');
     else if(dir.tgt === 'ja') parts.push('[출력] 위 원문을 여행 현장에서 바로 쓰는 자연스럽고 공손한 일본어(です/ます体, 한자+가나, 로마자 금지) 구어체 한 줄로만 통역:');
+    else if(dir.tgt === 'zh') parts.push('[출력] 위 원문을 대만 현장(식당·호텔·택시·편의점·역)에서 바로 쓰는 자연스럽고 공손한 번체 중국어(繁體中文·타이완 국어, 간체자·병음 금지) 구어체 한 줄로만 통역:');
     else parts.push('[출력] 위 원문을 자연스러운 영어 구어체 한 줄로만 통역:');
     return parts.join('\n');
+  }
+  function zhTargetPhrase(){
+    return '자연스럽고 공손한 번체 중국어(繁體中文, 타이완 국어)';
   }
   function buildAudioDirRule(dir){
     if(dir.src === 'en' && dir.tgt === 'ko') return '영어 음성을 자연스러운 한국어 구어체로 통역하세요. 한국어만 들리거나 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. 영문+한글이 섞이면 영문 부분까지 자연스러운 한국어로 옮기세요. lang은 "en".';
     if(dir.src === 'ko' && dir.tgt === 'en') return '한국어 음성을 자연스러운 영어 구어체로 통역하세요. 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. lang은 "ko".';
     if(dir.src === 'ja' && dir.tgt === 'ko') return '일본어 음성을 자연스러운 한국어 구어체로 통역하세요. 반발·존댓말·경어(けいご)와 식당·호텔·쇼핑·역 같은 여행 현장 표현을 상황에 맞게 자연스럽게 옮기세요. 일본어가 아닌 한국어만 들리거나 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. lang은 "ja".';
     if(dir.src === 'ko' && dir.tgt === 'ja') return '한국어 음성을 여행 현장(식당·호텔·택시·쇼핑·역)에서 바로 쓰는 자연스럽고 공손한 일본어(です/ます体)로 통역하세요. orig는 들린 한국어 그대로, trans는 한자+가나 일본어로 씁니다(로마자·후리가나 금지). 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. lang은 "ko".';
-    return '들리는 언어를 자동 감지하세요(한국어·영어·일본어). 일본어나 영어면 자연스러운 한국어로, 한국어면 ' + (dir.tgt === 'ja' ? '자연스럽고 공손한 일본어(です/ます体)' : '자연스러운 영어') + '로 통역하세요. 두 언어가 섞여 있으면 주 언어를 기준으로 상대 언어로 통역하세요. 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. lang은 들린 언어 코드(ko/en/ja)를 쓰세요.';
+    if(dir.src === 'zh' && dir.tgt === 'ko') return '중국어(대만 번체) 음성을 자연스러운 한국어 구어체로 통역하세요. 대만 현장(식당·호텔·택시·편의점·역)의 어기와 표현을 상황에 맞게 옮기세요. 중국어가 아닌 한국어만 들리거나 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. lang은 "zh".';
+    if(dir.src === 'ko' && dir.tgt === 'zh') return '한국어 음성을 대만 현장(식당·호텔·택시·편의점·역)에서 바로 쓰는 자연스럽고 공손한 번체 중국어(繁體中文, 타이완 국어)로 통역하세요. orig는 들린 한국어 그대로, trans는 번체 중국어로 씁니다(간체자·병음 금지). 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. lang은 "ko".';
+    var tgtPhrase = dir.tgt === 'ja' ? '자연스럽고 공손한 일본어(です/ます体)' : (dir.tgt === 'zh' ? zhTargetPhrase() : '자연스러운 영어');
+    return '들리는 언어를 자동 감지하세요(한국어·영어·일본어·중국어). 한국어가 아니면 자연스러운 한국어로, 한국어면 ' + tgtPhrase + '로 통역하세요. 두 언어가 섞여 있으면 주 언어를 기준으로 상대 언어로 통역하세요. 잡음뿐이면 orig와 trans를 빈 문자열로 두세요. lang은 들린 언어 코드(ko/en/ja/zh)를 쓰세요.';
   }
   function cleanOut(t){
     var s = String(t || '').replace(/\r/g, '').trim();
     s = s.replace(/^```[a-zA-Z]*\s*/, '').replace(/```$/, '').trim();
     var lines = s.split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
     s = lines.length ? lines[0] : '';
-    s = s.replace(/^(번역|통역|한국어|영어|일본어|한국어 번역|영어 번역|일본어 번역|Translation)\s*[:：]\s*/i, '');
+    s = s.replace(/^(번역|통역|한국어|영어|일본어|중국어|번체|한국어 번역|영어 번역|일본어 번역|중국어 번역|번체 중국어 번역|Translation)\s*[:：]\s*/i, '');
     s = s.replace(/^["“”'‘’「」『』]+/, '').replace(/["“”'‘’「」『』]+$/, '');
     return s.trim();
   }
-  async function callGemini(model, key, sys, user){
-    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
-    var gen = { temperature: 0.3, topP: 0.9, maxOutputTokens: 300 };
-    if(model.indexOf('3.6') !== -1) gen.thinkingConfig = { thinkingLevel: 'LOW' };
-    else if(model === 'gemini-helium') gen.thinkingConfig = { thinkingLevel: 'minimal' };
-    var body = {
-      system_instruction: { parts: [{ text: sys }] },
-      contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: gen
-    };
+  // 모델 호출 공통 창구: 내 API 키가 있으면 Google로 직접, 초대 코드만 있으면 우리 서버 프록시(/api/translate)로 보낸다.
+  async function postTranslate(model, body, mode, timeoutMs){
     var ctrl = new AbortController();
-    var timer = setTimeout(function(){ ctrl.abort(); }, 20000);
+    var timer = setTimeout(function(){ ctrl.abort(); }, timeoutMs || 25000);
+    var url, opts;
+    if(apiKey){
+      url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+      opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal };
+    } else if(inviteCode){
+      // 지인 테스트 모드: 키 대신 초대 코드만 보낸다. 모델은 gemini-helium 고정.
+      url = '/api/translate';
+      opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inviteCode: inviteCode, mode: mode, model: 'gemini-helium', payload: body }), signal: ctrl.signal };
+    } else {
+      clearTimeout(timer);
+      var e0 = new Error('nokey');
+      e0.userMessage = (mode === 'audio') ? 'API 키가 없어요. ⚙️ 설정에서 초대 코드를 넣거나 Gemini 키를 넣고 저장해 주세요.' : 'API 키가 없어요. ⚙️ 설정에서 초대 코드를 넣거나 Gemini 키를 넣거나 데모로 먼저 체험해 보세요.';
+      throw e0;
+    }
     var res;
     try{
-      res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+      res = await fetch(url, opts);
     }catch(err){
       clearTimeout(timer);
       var e1 = new Error('network');
@@ -1305,16 +1406,35 @@
     try{ data = await res.json(); }catch(e2){ data = null; }
     if(!res.ok){
       var apiMsg = (data && data.error && data.error.message) ? String(data.error.message) : '';
-      var e = new Error('http_' + res.status);
-      if(res.status === 400 && /api key/i.test(apiMsg)) e.userMessage = 'API 키가 올바르지 않아요. ⚙️ 설정에서 키를 확인해 주세요.';
-      else if(res.status === 400) e.userMessage = '요청에 문제가 있어요. 모델을 바꿔 보거나 다시 시도해 주세요.';
+      var isProxyErr = false;
+      try{ isProxyErr = !!(res.headers && res.headers.get && res.headers.get('x-sotong-proxy') === '1'); }catch(e3){}
+      var e = new Error((isProxyErr ? 'proxy_' : 'http_') + res.status);
+      if(isProxyErr){
+        if(res.status === 401) e.userMessage = '초대 코드가 맞지 않아요. 다시 확인해 주세요.';
+        else if(apiMsg) e.userMessage = apiMsg.length > 140 ? apiMsg.slice(0, 140) + '…' : apiMsg;
+        else e.userMessage = '테스트 서버에 문제가 생겼어요 (' + res.status + '). 잠시 후 다시 시도해 주세요.';
+      }
+      else if(res.status === 400 && /api key/i.test(apiMsg)) e.userMessage = 'API 키가 올바르지 않아요. ⚙️ 설정에서 키를 확인해 주세요.';
+      else if(res.status === 400) e.userMessage = (mode === 'audio') ? ('오디오 형식/요청 오류: ' + (apiMsg || '다시 시도해 주세요.')) : '요청에 문제가 있어요. 모델을 바꿔 보거나 다시 시도해 주세요.';
       else if(res.status === 401 || res.status === 403) e.userMessage = 'API 키 권한이 없어요. 키 제한 설정을 확인해 주세요.';
       else if(res.status === 404) e.userMessage = '이 모델을 쓸 수 없어요. ⚙️ 설정에서 다른 모델로 바꿔 주세요.';
       else if(res.status === 429) e.userMessage = '요청 한도(할당량)를 넘었어요. 잠시 후 다시 시도해 주세요.';
       else if(res.status >= 500) e.userMessage = 'Gemini 서버가 잠시 바빠요. 다시 시도해 주세요.';
-      else e.userMessage = '번역 요청에 실패했어요 (' + res.status + '). 다시 시도해 주세요.';
+      else e.userMessage = (mode === 'audio' ? '음성 통역 실패 (' : '번역 요청에 실패했어요 (') + res.status + '). 다시 시도해 주세요.';
       throw e;
     }
+    return data;
+  }
+  async function callGemini(model, sys, user){
+    var gen = { temperature: 0.3, topP: 0.9, maxOutputTokens: 300 };
+    if(model.indexOf('3.6') !== -1) gen.thinkingConfig = { thinkingLevel: 'LOW' };
+    else if(model === 'gemini-helium') gen.thinkingConfig = { thinkingLevel: 'minimal' };
+    var body = {
+      system_instruction: { parts: [{ text: sys }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: gen
+    };
+    var data = await postTranslate(model, body, 'text', 20000);
     var cand = data && data.candidates && data.candidates[0];
     var text = '';
     if(cand && cand.content && Array.isArray(cand.content.parts)){
@@ -1359,20 +1479,20 @@
       var job = jobQueue.shift();
       busyCount += 1; updateStatus();
       try{
-        if(!apiKey){
+        if(!apiKey && !inviteCode){
           var e0 = new Error('nokey');
-          e0.userMessage = 'API 키가 없어요. ⚙️ 설정에서 Gemini 키를 넣거나 데모로 먼저 체험해 보세요.';
+          e0.userMessage = 'API 키가 없어요. ⚙️ 설정에서 초대 코드를 넣거나 Gemini 키를 넣거나 데모로 먼저 체험해 보세요.';
           throw e0;
         }
-        var out = await callGemini(settings.model, apiKey, SYS_PROMPT, buildTextPrompt(job.item, job.dir));
+        var out = await callGemini(effectiveModel(), SYS_PROMPT, buildTextPrompt(job.item, job.dir));
         job.item.trans = out; job.item.pending = false; job.item.error = false;
         updateHistoryItem(job.item);
         if(history.length && history[history.length - 1].id === job.item.id) setHero(job.item);
         pushContext(job.item.orig, out, false);
-        if(job.dir.src === 'ja' || job.dir.src === 'en') lastLang = job.dir.src;
+        if(job.dir.src === 'ja' || job.dir.src === 'en' || job.dir.src === 'zh') lastLang = job.dir.src;
         maybeSpeak(out, job.dir.tgt);
         if(settings.dir === 'auto'){
-          var nextLang = job.dir.tgt === 'ja' ? 'ja-JP' : (job.dir.tgt === 'en' ? 'en-US' : 'ko-KR');
+          var nextLang = voiceCodeForLang(job.dir.tgt);
           if(nextLang !== autoLang){
             autoLang = nextLang;
             if(callActive) flushAndSwitchLang();
@@ -1402,7 +1522,7 @@
     return l === prefix || l.indexOf(prefix + '-') === 0;
   }
   function populateVoiceSelects(){
-    if(!koVoiceSel || !enVoiceSel || !jaVoiceSel) return;
+    if(!koVoiceSel || !enVoiceSel || !jaVoiceSel || !zhVoiceSel) return;
     function fill(sel, prefix, saved){
       var list = voices.filter(function(v){ return voiceLangMatch(v, prefix); });
       var prev = saved || '';
@@ -1424,6 +1544,7 @@
     fill(koVoiceSel, 'ko', settings.koVoice);
     fill(enVoiceSel, 'en', settings.enVoice);
     fill(jaVoiceSel, 'ja', settings.jaVoice);
+    fill(zhVoiceSel, 'zh', settings.zhVoice);
   }
   function pickVoice(lang){
     try{
@@ -1431,7 +1552,7 @@
       var prefix = String(lang || 'ko-KR').slice(0, 2).toLowerCase();
       var list = voices.filter(function(v){ return voiceLangMatch(v, prefix); });
       if(!list.length) return null;
-      var wanted = prefix === 'ko' ? settings.koVoice : (prefix === 'ja' ? settings.jaVoice : settings.enVoice);
+      var wanted = prefix === 'ko' ? settings.koVoice : (prefix === 'ja' ? settings.jaVoice : (prefix === 'zh' ? settings.zhVoice : settings.enVoice));
       if(wanted){
         var hit = list.find(function(v){ return (v.voiceURI || v.name) === wanted || v.name === wanted; });
         if(hit) return hit;
@@ -1470,6 +1591,7 @@
   }
   function ttsLangFor(tgt){
     if(tgt === 'ja') return 'ja-JP';
+    if(tgt === 'zh') return 'zh-TW';
     if(tgt === 'en') return 'en-US';
     return 'ko-KR';
   }
@@ -1692,7 +1814,7 @@
     try{
       if(!apiKey){
         var e0 = new Error('nokey');
-        e0.userMessage = 'API 키가 없어요';
+        e0.userMessage = inviteCode ? '초대 코드(지인 테스트) 모드에서는 AI 음성을 못 써요' : 'API 키가 없어요';
         throw e0;
       }
       var out = await fetchAiTts(job.text);
@@ -1764,6 +1886,7 @@
     var s = String(x || '').trim().toLowerCase();
     if(s === 'ko' || s === 'kr' || s === 'kor' || s === 'korean' || s === '한국어') return 'ko';
     if(s === 'ja' || s === 'jp' || s === 'jpn' || s === 'japanese' || s === '日本語' || s === '일본어') return 'ja';
+    if(s === 'zh' || s === 'zh-tw' || s === 'zh_tw' || s === 'zh-hant' || s === 'zh-hans' || s === 'zh-cn' || s === 'zh_cn' || s === 'tw' || s === 'cmn' || s === 'chinese' || s === 'mandarin' || s === '中文' || s === '繁體中文' || s === '繁体中文' || s === '繁體' || s === '중국어' || s === '중국어(번체)' || s === '번체' || s === '대만어') return 'zh';
     if(s === 'en' || s === 'eng' || s === 'english' || s === '영어') return 'en';
     return '';
   }
@@ -1795,16 +1918,17 @@
       return { orig: '', trans: fallback, lang: '' };
     }
   }
-  async function callGeminiAudio(model, key, audioB64, mimeType){
-    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+  async function callGeminiAudio(model, audioB64, mimeType){
     var gen = { temperature: 0.25, topP: 0.9, maxOutputTokens: 500, responseMimeType: 'application/json' };
     if(model.indexOf('3.6') !== -1) gen.thinkingConfig = { thinkingLevel: 'LOW' };
     else if(model === 'gemini-helium') gen.thinkingConfig = { thinkingLevel: 'minimal' };
-    var dirForRule = { src: 'auto', tgt: (lastLang === 'ja' ? 'ja' : 'en') };
+    var dirForRule = { src: 'auto', tgt: autoTgtLang() };
     if(settings.dir === 'en-ko') dirForRule = { src: 'en', tgt: 'ko' };
     else if(settings.dir === 'ko-en') dirForRule = { src: 'ko', tgt: 'en' };
     else if(settings.dir === 'ja-ko') dirForRule = { src: 'ja', tgt: 'ko' };
     else if(settings.dir === 'ko-ja') dirForRule = { src: 'ko', tgt: 'ja' };
+    else if(settings.dir === 'zh-ko') dirForRule = { src: 'zh', tgt: 'ko' };
+    else if(settings.dir === 'ko-zh') dirForRule = { src: 'ko', tgt: 'zh' };
     var dirRule = buildAudioDirRule(dirForRule);
 
     var ctxLines = [];
@@ -1815,7 +1939,7 @@
     var promptText = (ctxLines.length ? ctxLines.join('\n') + '\n\n' : '')
       + '[규칙] ' + dirRule + '\n'
       + '무음·숨소리·배경잡음만 있으면 {"orig":"","trans":"","lang":""}만 반환하세요.\n'
-      + '반드시 JSON 객체 한 개만 반환하세요 (문장 안의 인용 따옴표는 작은따옴표 \' 사용 또는 \\" 로 이스케이프): {"orig":"받아쓰기 원문","trans":"통역문 한 줄","lang":"en 또는 ko 또는 ja"}';
+      + '반드시 JSON 객체 한 개만 반환하세요 (문장 안의 인용 따옴표는 작은따옴표 \' 사용 또는 \\" 로 이스케이프): {"orig":"받아쓰기 원문","trans":"통역문 한 줄","lang":"en 또는 ko 또는 ja 또는 zh"}';
 
     var body = {
       system_instruction: { parts: [{ text: '당신은 실제 사람 옆에서 자연스럽게 말로 통역해 주는 센스 있는 동시통역사입니다. 딱딱한 책 읽기 문어체(~하였습니다, ~하는 것입니다) 대신 실제 대화처럼 매끄러운 구어체로 옮기고, 쉼표로 자연스러운 호흡을 살려 주세요. 반드시 JSON만 출력하세요.' }] },
@@ -1825,32 +1949,7 @@
       ]}],
       generationConfig: gen
     };
-    var ctrl = new AbortController();
-    var timer = setTimeout(function(){ ctrl.abort(); }, 25000);
-    var res;
-    try{
-      res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
-    }catch(err){
-      clearTimeout(timer);
-      var e1 = new Error('network');
-      e1.userMessage = (err && err.name === 'AbortError') ? '응답이 너무 늦어요. 다시 시도해 주세요.' : '인터넷 연결을 확인해 주세요.';
-      throw e1;
-    }
-    clearTimeout(timer);
-    var data = null;
-    try{ data = await res.json(); }catch(e2){ data = null; }
-    if(!res.ok){
-      var apiMsg = (data && data.error && data.error.message) ? String(data.error.message) : '';
-      var e = new Error('http_' + res.status);
-      if(res.status === 400 && /api key/i.test(apiMsg)) e.userMessage = 'API 키가 올바르지 않아요. ⚙️ 설정에서 키를 확인해 주세요.';
-      else if(res.status === 400) e.userMessage = '오디오 형식/요청 오류: ' + (apiMsg || '다시 시도해 주세요.');
-      else if(res.status === 401 || res.status === 403) e.userMessage = 'API 키 권한이 없어요. 키 제한 설정을 확인해 주세요.';
-      else if(res.status === 404) e.userMessage = '이 모델을 쓸 수 없어요. ⚙️ 설정에서 다른 모델로 바꿔 주세요.';
-      else if(res.status === 429) e.userMessage = '요청 한도(할당량)를 넘었어요. 잠시 후 다시 시도해 주세요.';
-      else if(res.status >= 500) e.userMessage = 'Gemini 서버가 잠시 바빠요. 다시 시도해 주세요.';
-      else e.userMessage = '음성 통역 실패 (' + res.status + '). 다시 시도해 주세요.';
-      throw e;
-    }
+    var data = await postTranslate(model, body, 'audio', 25000);
     var cand = data && data.candidates && data.candidates[0];
     var rawText = '';
     if(cand && cand.content && Array.isArray(cand.content.parts)){
@@ -1886,13 +1985,13 @@
       var job = audioJobQueue.shift();
       busyCount += 1; updateStatus();
       try{
-        if(!apiKey){
+        if(!apiKey && !inviteCode){
           var e0 = new Error('nokey');
-          e0.userMessage = 'API 키가 없어요. ⚙️ 설정에서 Gemini 키를 넣고 저장해 주세요.';
+          e0.userMessage = 'API 키가 없어요. ⚙️ 설정에서 초대 코드를 넣거나 Gemini 키를 넣고 저장해 주세요.';
           throw e0;
         }
         var b64 = await blobToBase64(job.blob);
-        var out = await callGeminiAudio(settings.model, apiKey, b64, job.mime);
+        var out = await callGeminiAudio(effectiveModel(), b64, job.mime);
         if(!out.orig && !out.trans){
           resetLive();
           if(!callActive && !micListening){
@@ -1908,10 +2007,12 @@
         else if(settings.dir === 'ko-en'){ srcLang = 'ko'; tgtLang = 'en'; }
         else if(settings.dir === 'ja-ko'){ srcLang = 'ja'; tgtLang = 'ko'; }
         else if(settings.dir === 'ko-ja'){ srcLang = 'ko'; tgtLang = 'ja'; }
+        else if(settings.dir === 'zh-ko'){ srcLang = 'zh'; tgtLang = 'ko'; }
+        else if(settings.dir === 'ko-zh'){ srcLang = 'ko'; tgtLang = 'zh'; }
         else {
-          // 자동: 들린 언어를 먼저 믿고, 비었으면 글자로 추정. 한국어면 직전 외국어(일본어/영어)로.
-          if(srcLang !== 'ko' && srcLang !== 'en' && srcLang !== 'ja') srcLang = detectSrc(out.orig || out.trans);
-          if(srcLang === 'ko') tgtLang = (lastLang === 'ja') ? 'ja' : 'en';
+          // 자동: 들린 언어를 먼저 믿고, 비었으면 글자로 추정. 한국어면 직전 외국어(일본어/영어/중국어)로.
+          if(srcLang !== 'ko' && srcLang !== 'en' && srcLang !== 'ja' && srcLang !== 'zh') srcLang = detectSrc(out.orig || out.trans);
+          if(srcLang === 'ko') tgtLang = autoTgtLang();
           else { tgtLang = 'ko'; lastLang = srcLang; }
         }
         var item = {
@@ -1945,7 +2046,8 @@
   function liveTargetLang(){
     if(settings.dir === 'ko-en') return 'en';
     if(settings.dir === 'ko-ja') return 'ja';
-    return 'ko';   // en-ko · ja-ko · auto
+    if(settings.dir === 'ko-zh') return 'zh-TW';
+    return 'ko';   // en-ko · ja-ko · zh-ko · auto
   }
   function buildLiveSetup(){
     var gen = {
@@ -2078,6 +2180,8 @@
     var dlabel = 'EN → KO';
     if(settings.dir === 'ja-ko') dlabel = 'JA → KO';
     else if(settings.dir === 'ko-ja') dlabel = 'KO → JA';
+    else if(settings.dir === 'zh-ko') dlabel = '繁中 → KO';
+    else if(settings.dir === 'ko-zh') dlabel = 'KO → 繁中';
     else if(tgt === 'en') dlabel = 'KO → EN';
     var item = {
       id: uid(), t: Date.now(),
@@ -2205,6 +2309,7 @@
   async function toggleLive(by){
     unlockTts();
     if(liveActive){ stopLive(); return; }
+    if(useProxy()){ fallbackToStandard(by || 'mic'); return; }
     if(demoRunning) stopDemo();
     if(micListening) stopMicHard();
     if(callActive) stopCall();
@@ -2564,6 +2669,8 @@
     if(settings.dir === 'ko-en') return 'ko-KR';
     if(settings.dir === 'ja-ko') return 'ja-JP';
     if(settings.dir === 'ko-ja') return 'ko-KR';
+    if(settings.dir === 'zh-ko') return 'zh-TW';
+    if(settings.dir === 'ko-zh') return 'ko-KR';
     return autoLang;
   }
   function readResults(e){
@@ -2725,7 +2832,10 @@
   /* ───── 🎙️ 마이크 (한 번 듣고 번역 · Gemini 오디오 직결) ───── */
   async function toggleMic(){
     unlockTts();
-    if(settings.engine === 'live'){ toggleLive('mic'); return; }
+    if(settings.engine === 'live'){
+      if(useProxy()){ fallbackToStandard('mic'); return; }
+      toggleLive('mic'); return;
+    }
     if(micListening){ stopMic(); return; }
     if(demoRunning) stopDemo();
     if(callActive) stopCall();
@@ -2762,7 +2872,10 @@
   /* ───── 📞 전화 (연속 중간 끊어 듣기 · Gemini 오디오 직결) ───── */
   async function toggleCall(){
     unlockTts();
-    if(settings.engine === 'live'){ toggleLive('call'); return; }
+    if(settings.engine === 'live'){
+      if(useProxy()){ fallbackToStandard('call'); return; }
+      toggleLive('call'); return;
+    }
     if(callActive){ stopCall(); return; }
     if(demoRunning) stopDemo();
     if(micListening) stopMicHard();
@@ -2847,6 +2960,12 @@
     if(settings.dir === 'ko-ja'){
       return DEMO_JA.map(function(x){ return { orig: x.ko, trans: x.ja, tgt: 'ja', dirLabel: 'KO → JA' }; });
     }
+    if(settings.dir === 'zh-ko'){
+      return DEMO_ZH.map(function(x){ return { orig: x.zh, trans: x.ko, tgt: 'ko', dirLabel: '繁中 → KO' }; });
+    }
+    if(settings.dir === 'ko-zh'){
+      return DEMO_ZH.map(function(x){ return { orig: x.ko, trans: x.zh, tgt: 'zh', dirLabel: 'KO → 繁中' }; });
+    }
     return DEMO.map(function(x){ return { orig: x.orig, trans: x.trans, tgt: 'ko', dirLabel: 'EN → KO' }; });
   }
   function runDemo(){
@@ -2883,7 +3002,9 @@
     var lastCut = 300 + (demoItems.length - 1) * STEP_MS + DEMO_CUT_MS;
     demoTimers.push(setTimeout(function(){ if(demoRunning) stopDemo(true); }, lastCut + 4200));
     var ja = (settings.dir === 'ja-ko' || settings.dir === 'ko-ja');
+    var zh = (settings.dir === 'zh-ko' || settings.dir === 'ko-zh');
     if(ja) toast('🇯🇵 일본 여행 회화 데모 재생 중 — 끊어 듣기 · 문맥 · 자막 · 음성 출력을 지켜 보세요 🎬', 3200);
+    else if(zh) toast('🇹🇼 대만 여행 회화 데모 재생 중 — 끊어 듣기 · 문맥 · 자막 · 음성 출력을 지켜 보세요 🎬', 3200);
     else toast('데모 재생 중 — 중간 끊어 듣기 · 문맥 · 자막 · 음성 출력을 지켜 보세요 🎬', 3200);
   }
   function demoCommit(i){
@@ -2912,17 +3033,70 @@
     if(!keepFinal) toast('데모를 멈췄어요');
   }
 
+  /* ════════════════ 초대 코드 (지인 테스트) ════════════════ */
+  async function verifyInvite(raw){
+    var code = String(raw || '').trim();
+    if(!code) return { ok: false, message: '초대 코드를 입력해 주세요.' };
+    var res;
+    try{
+      res = await fetch('/api/check-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inviteCode: code })
+      });
+    }catch(e){
+      return { ok: false, message: '확인 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.' };
+    }
+    var data = null;
+    try{ data = await res.json(); }catch(e2){ data = null; }
+    if(res.ok && data && data.ok){
+      return { ok: true, remaining: data.remaining, limit: data.limit, code: code };
+    }
+    if(res.status === 401) return { ok: false, message: '초대 코드가 맞지 않아요. 다시 확인해 주세요.' };
+    if(res.status === 404 || res.status === 405) return { ok: false, message: '이 주소에는 초대 코드 확인 서버(/api)가 없어요. API 파일까지 함께 배포했는지 확인해 주세요.' };
+    var msg = (data && data.error && data.error.message) ? String(data.error.message) : '';
+    return { ok: false, message: msg || ('초대 코드를 확인하지 못했어요 (' + res.status + '). 잠시 후 다시 시도해 주세요.') };
+  }
+  async function saveInviteFrom(raw, msgEl){
+    function showMsg(text, ok){
+      if(!msgEl) return;
+      msgEl.textContent = text || '';
+      msgEl.className = 'invite-msg' + (ok ? ' ok' : '');
+    }
+    showMsg('코드 확인 중…', true);
+    var r = await verifyInvite(raw);
+    if(!r.ok){
+      showMsg(r.message, false);
+      toast(r.message, 3600);
+      return false;
+    }
+    inviteCode = r.code;
+    if(!apiKey && settings.engine === 'live'){ settings.engine = 'standard'; saveSettings(); }
+    try{ localStorage.setItem(LS_INVITE, inviteCode); }catch(e){}
+    syncSettingsUI();
+    var rem = (typeof r.remaining === 'number') ? (' · 오늘 남은 테스트 횟수 약 ' + r.remaining + '회') : '';
+    showMsg('✅ 확인됐어요! 이제 🎙️ 마이크나 📞 전화를 눌러 보세요', true);
+    toast('초대 코드 확인 완료! 바로 진짜 통역을 써 보세요 🎉' + rem, 3800);
+    return true;
+  }
+
   /* ════════════════ 설정 UI ════════════════ */
   function syncSettingsUI(){
-    modelSel.value = settings.model;
-    engineSel.value = settings.engine;
+    var effEngine = useProxy() ? 'standard' : settings.engine;
+    modelSel.value = useProxy() ? 'gemini-helium' : settings.model;
+    modelSel.disabled = useProxy();
+    if(modelInviteNote) modelInviteNote.hidden = !useProxy();
+    engineSel.value = effEngine;
+    for(var eo = 0; eo < engineSel.options.length; eo++){
+      if(engineSel.options[eo].value === 'live') engineSel.options[eo].disabled = useProxy();
+    }
     if(liveVoiceSel) liveVoiceSel.value = settings.liveVoice || 'clone';
-    if(liveVoiceBox) liveVoiceBox.hidden = settings.engine !== 'live';
+    if(liveVoiceBox) liveVoiceBox.hidden = effEngine !== 'live';
     ttsEngineSel.value = settings.ttsEngine;
     ttsModelSel.value = settings.ttsModel;
     ttsVoiceSel.value = settings.ttsVoice;
     aiTtsBox.hidden = settings.ttsEngine !== 'ai';
-    liveBadge.hidden = settings.engine !== 'live';
+    liveBadge.hidden = effEngine !== 'live';
     liveBadge.classList.toggle('on', liveActive);
     pauseRange.value = String(settings.pauseMs / 1000);
     pauseVal.textContent = (settings.pauseMs / 1000).toFixed(1) + '초';
@@ -2938,6 +3112,17 @@
     keyInput.value = '';
     keyInput.type = 'password';
     keyInput.placeholder = apiKey ? '저장됨 ✓ (바꾸려면 새 키 붙여넣기)' : 'AIza… 붙여넣기';
+    if(inviteInput){
+      inviteInput.value = '';
+      inviteInput.placeholder = inviteCode ? '저장됨 ✓ (바꾸려면 새 코드 입력)' : '초대 코드 입력';
+    }
+    if(inviteMsg){ inviteMsg.textContent = ''; inviteMsg.className = 'invite-msg'; }
+    if(inviteStatus){
+      if(!apiKey && inviteCode){ inviteStatus.hidden = false; inviteStatus.textContent = '✅ 초대 코드 저장됨 — 바로 통역할 수 있어요'; }
+      else { inviteStatus.hidden = true; inviteStatus.textContent = ''; }
+    }
+    if(inviteBanner) inviteBanner.hidden = hasAccess();
+    if(quickInviteMsg){ quickInviteMsg.textContent = ''; quickInviteMsg.className = 'invite-msg'; }
     dirBtn.textContent = DIR_LABEL[settings.dir];
     if(pairBtn) pairBtn.textContent = PAIR_LABEL[currentPair()] || PAIR_LABEL.en;
     syncLangModeUI();
@@ -2965,7 +3150,8 @@
             unlockTts();
             var p = (btn.dataset && btn.dataset.dir) ? btn.dataset.dir : '';
             if(p === 'ja') applyDir(dirByPair.ja || 'ja-ko', '🇯🇵 일본어 ↔ 한국어 모드 — 방향 버튼으로 JA → KO ↔ KO → JA');
-            else if(p === 'auto') applyDir('auto', '🌐 자동 모드 — 듣는 말이 한국어·영어·일본어 어느 쪽이든 알아서 통역해요');
+            else if(p === 'zh') applyDir(dirByPair.zh || 'zh-ko', '🇹🇼 중국어(대만 번체) ↔ 한국어 모드 — 방향 버튼으로 繁中 → KO ↔ KO → 繁中');
+            else if(p === 'auto') applyDir('auto', '🌐 자동 모드 — 듣는 말이 한국어·영어·일본어·중국어 어느 쪽이든 알아서 통역해요');
             else if(p === 'en') applyDir(dirByPair.en || 'en-ko', '🇺🇸 영어 ↔ 한국어 모드 — 방향 버튼으로 EN → KO ↔ KO → EN');
           });
         })(langModeRow.children[lm]);
@@ -2987,6 +3173,7 @@
       aiTtsWarned = false;
       try{ localStorage.setItem(LS_KEY, apiKey); }catch(e){}
       syncSettingsUI();
+      setButtons(); updateStatus();
       toast(/^AIza/.test(apiKey) ? 'API 키를 저장했어요 🔐 (이 폰에만 저장)' : '저장했어요. 보통 AIza로 시작해요 — 키를 한 번 확인해 보세요');
     });
     keyInput.addEventListener('keydown', function(e){
@@ -2996,12 +3183,46 @@
       apiKey = '';
       aiTtsWarned = false;
       try{ localStorage.removeItem(LS_KEY); }catch(e){}
+      if(inviteCode && settings.engine === 'live'){ settings.engine = 'standard'; saveSettings(); }
       syncSettingsUI();
-      toast('저장된 키를 지웠어요');
+      setButtons(); updateStatus();
+      toast(apiKey ? '저장된 키를 지웠어요' : (inviteCode ? '저장된 API 키를 지웠어요 — 저장된 초대 코드로 계속 통역해요' : '저장된 키를 지웠어요'));
     });
 
-    modelSel.addEventListener('change', function(){ settings.model = modelSel.value; saveSettings(); });
+    inviteSave.addEventListener('click', function(){
+      saveInviteFrom(inviteInput.value, inviteMsg).then(function(ok){
+        if(ok && inviteInput) inviteInput.value = '';
+      });
+    });
+    inviteInput.addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){ e.preventDefault(); inviteSave.click(); }
+    });
+    inviteClear.addEventListener('click', function(){
+      if(!inviteCode){ toast('저장된 초대 코드가 없어요'); return; }
+      inviteCode = '';
+      try{ localStorage.removeItem(LS_INVITE); }catch(e){}
+      syncSettingsUI();
+      toast('저장된 초대 코드를 지웠어요');
+    });
+    quickInviteBtn.addEventListener('click', function(){
+      saveInviteFrom(quickInviteInput.value, quickInviteMsg).then(function(ok){
+        if(ok) quickInviteInput.value = '';
+      });
+    });
+    quickInviteInput.addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){ e.preventDefault(); quickInviteBtn.click(); }
+    });
+
+    modelSel.addEventListener('change', function(){
+      if(useProxy()){ syncSettingsUI(); return; }
+      settings.model = modelSel.value; saveSettings();
+    });
     engineSel.addEventListener('change', function(){
+      if(engineSel.value === 'live' && useProxy()){
+        engineSel.value = 'standard';
+        toast('지인 테스트 모드는 표준 문맥 통역(gemini-helium)으로 동작해요!', 3600);
+        return;
+      }
       if(liveActive) stopLive(true);
       settings.engine = (ENGINES.indexOf(engineSel.value) !== -1) ? engineSel.value : 'standard';
       saveSettings();
@@ -3076,6 +3297,10 @@
       settings.jaVoice = jaVoiceSel.value;
       saveSettings();
     });
+    if(zhVoiceSel) zhVoiceSel.addEventListener('change', function(){
+      settings.zhVoice = zhVoiceSel.value;
+      saveSettings();
+    });
     voiceTestBtn.addEventListener('click', function(){
       unlockTts();
       stopTts();
@@ -3083,6 +3308,8 @@
         speakText('Hi! This is how your interpreter sounds now. Pretty smooth, right?', 'en-US');
       } else if(settings.dir === 'ko-ja'){
         speakText('すみません、お会計をお願いします。とても美味しかったです！', 'ja-JP');
+      } else if(settings.dir === 'ko-zh'){
+        speakText('不好意思，請問這個多少錢？', 'zh-TW');
       } else {
         speakText('안녕하세요! 지금 선택하신 목소리예요. 속도와 톤이 듣기 편하신가요?', 'ko-KR');
       }
@@ -3177,7 +3404,10 @@
         buildAudioDirRule: buildAudioDirRule,
         resolveDirection: resolveDirection,
         currentPair: currentPair,
-        currentDemoSet: currentDemoSet
+        currentDemoSet: currentDemoSet,
+        useProxy: useProxy,
+        effectiveModel: effectiveModel,
+        verifyInvite: verifyInvite
       };
     }catch(e){}
 

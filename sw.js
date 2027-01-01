@@ -1,5 +1,5 @@
-/* 소통 — 문맥 통역기 서비스워커 (cache: sotong-v17) */
-const CACHE = 'sotong-v21';
+/* 소통 — 문맥 통역기 서비스워커 (cache: sotong-v23) */
+const CACHE = 'sotong-v23';
 const ASSETS = [
   './',
   './index.html',
@@ -34,6 +34,8 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   // Vercel Web Analytics 등 /_vercel/ 경로는 네트워크로만 보내고 캐시하지 않는다
   if (url.pathname.indexOf('/_vercel/') === 0) return;
+  // 서버 함수(/api/translate, /api/check-code)는 항상 네트워크로만 — 절대 가로채거나 캐시하지 않는다
+  if (url.pathname.indexOf('/api/') === 0) return;
 
   const isHtml = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
 

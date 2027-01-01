@@ -12,6 +12,16 @@
         { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }
+      ]
     }
-  ]
+  ],
+  "functions": {
+    "api/translate.js": { "maxDuration": 30 },
+    "api/check-code.js": { "maxDuration": 10 }
+  }
 }
